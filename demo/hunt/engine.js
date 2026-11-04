@@ -11,6 +11,11 @@
       if (!rules?.levels?.length) throw new Error('The Hunt requires at least one configured stage.');
       this.rules = structuredClone(rules);
       this.catalog = new Map(this.rules.preyCatalog.map((prey) => [prey.id, prey]));
+      this.spawning = { minPerWave: 1, maxPerWave: 2, ...this.rules.preySpawning };
+      if (!Number.isSafeInteger(this.spawning.minPerWave) || this.spawning.minPerWave < 1
+        || !Number.isSafeInteger(this.spawning.maxPerWave) || this.spawning.maxPerWave < this.spawning.minPerWave) {
+        throw new Error('Invalid prey wave size.');
+      }
       this.random = random;
       this.stepMs = stepMs;
       this.movement = new ClassicGame({ size, random });
@@ -46,11 +51,35 @@
       this.prey = [];
       for (const [type, count] of Object.entries(this.level.preyCounts)) {
         if (!this.catalog.has(type) || !Number.isInteger(count) || count < 1) throw new Error('Invalid stage prey quota.');
-        for (let index = 0; index < count; index += 1) {
-          const position = this.pickFreeCell();
-          if (!position) throw new Error('Stage contains more prey than free cells.');
-          this.prey.push({ id: `${type}-${index}`, type, ...position, lastMoveAtMs: 0 });
-        }
+      }
+      this.spawnWave();
+    }
+
+    pickWeighted(items, weightOf = () => 1) {
+      let draw = Math.max(0, Math.min(1, this.random())) * items.reduce((sum, item) => sum + weightOf(item), 0);
+      for (const item of items) {
+        draw -= weightOf(item);
+        if (draw < 0) return item;
+      }
+      return items.at(-1);
+    }
+
+    spawnWave() {
+      if (this.prey.length) return;
+      const remaining = Object.entries(this.level.preyCounts)
+        .map(([type, count]) => ({ type, count: count - this.caught[type] }));
+      const total = remaining.reduce((sum, entry) => sum + entry.count, 0);
+      const { minPerWave, maxPerWave } = this.spawning;
+      const waveSize = Math.min(total, maxPerWave,
+        minPerWave + Math.floor(Math.max(0, this.random()) * (maxPerWave - minPerWave + 1)));
+      for (let index = 0; index < waveSize; index += 1) {
+        // Draw from the remaining quotas so every stage keeps its exact species counts.
+        const entry = this.pickWeighted(remaining.filter((item) => item.count > 0), (item) => item.count);
+        const position = this.pickFreeCell();
+        if (!position) throw new Error('No free cell is available for the next prey wave.');
+        const typeIndex = this.caught[entry.type] + this.prey.filter((prey) => prey.type === entry.type).length;
+        this.prey.push({ id: `${entry.type}-${typeIndex}`, type: entry.type, ...position, lastMoveAtMs: this.activeDurationMs });
+        entry.count -= 1;
       }
     }
 
@@ -123,13 +152,25 @@
         }
         if (moves.length) {
           let candidates = moves;
+          let weightOf = () => 1;
           if (behavior.behavior === 'flee') {
             const farther = moves.filter((cell) => distance(cell, this.snake[0]) > distance(prey, this.snake[0]));
             const farthest = Math.max(...farther.map((cell) => distance(cell, this.snake[0])));
             candidates = farther.filter((cell) => distance(cell, this.snake[0]) === farthest);
+          } else if (behavior.behavior === 'wander_flee') {
+            const { fleeRadius = 5, fleeWeight = 4, edgeMargin = 2, inwardWeight = 3 } = this.rules.preyMovement ?? {};
+            const headDistance = distance(prey, this.snake[0]);
+            const threatened = headDistance <= fleeRadius;
+            const clearance = (cell) => Math.min(cell.x, cell.y, this.size - 1 - cell.x, this.size - 1 - cell.y);
+            // Every legal move stays possible; only nearby threats bias the prey away.
+            weightOf = (cell) => {
+              if (threatened) return distance(cell, this.snake[0]) > headDistance ? fleeWeight : 1;
+              if (clearance(prey) <= edgeMargin && clearance(cell) > clearance(prey)) return inwardWeight;
+              return 1;
+            };
           }
           if (candidates.length) {
-            const target = candidates[Math.min(candidates.length - 1, Math.max(0, Math.floor(this.random() * candidates.length)))];
+            const target = this.pickWeighted(candidates, weightOf);
             prey.x = target.x;
             prey.y = target.y;
           }
@@ -175,8 +216,11 @@
         this.caught[caught.type] += 1;
         this.totalCaught += 1;
       }
-      if (!this.prey.length) this.openPortal();
-      else this.movePrey();
+      if (!this.prey.length) {
+        const allCaught = Object.entries(this.level.preyCounts).every(([type, count]) => this.caught[type] === count);
+        if (allCaught) this.openPortal();
+        else this.spawnWave();
+      } else this.movePrey();
     }
 
     nextLevel() {

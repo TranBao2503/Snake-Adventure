@@ -21,18 +21,107 @@ function catchLastPrey(game) {
   game.tick();
 }
 
-test('stage one contains 20 mice and stage two contains exactly 5 mice and 15 frogs', () => {
+function catchNextPrey(game) {
+  game.movement.snake = [{ x: 4, y: 4 }, { x: 3, y: 4 }, { x: 2, y: 4 }];
+  game.movement.direction = 'right';
+  game.movement.turns = [];
+  const prey = game.prey[0];
+  Object.assign(prey, { x: 5, y: 4 });
+  game.tick();
+  return prey.type;
+}
+
+test('both stages begin with one or two prey on distinct free cells', () => {
+  for (const random of [() => 0, () => .5, () => 1]) {
+    const game = new HuntGame({ random });
+    for (let level = 0; level < 2; level += 1) {
+      assert.ok(game.prey.length >= 1 && game.prey.length <= 2);
+      assert.equal(new Set(game.prey.map((prey) => `${prey.x},${prey.y}`)).size, game.prey.length);
+      for (const prey of game.prey) {
+        assert.equal(game.isWall(prey), false);
+        assert.equal(game.snake.some((cell) => cell.x === prey.x && cell.y === prey.y), false);
+      }
+      game.status = 'levelcomplete';
+      if (level === 0) game.nextLevel();
+    }
+  }
+});
+
+test('successive waves keep exact quotas and only the final capture opens each stage portal', () => {
   const game = new HuntGame({ random: () => .5 });
-  assert.equal(game.prey.length, 20);
-  assert.ok(game.prey.every((prey) => prey.type === 'mouse'));
-  game.status = 'levelcomplete';
-  game.nextLevel();
   assert.equal(game.rules.levels.length, 2);
-  assert.equal(game.level.featuredPreyId, 'frog');
-  assert.equal(game.prey.filter((prey) => prey.type === 'frog').length, 15);
-  assert.equal(game.prey.filter((prey) => prey.type === 'mouse').length, 5);
-  assert.equal(game.snake.length, 3);
-  assert.equal(game.status, 'ready');
+  for (const expected of [{ mouse: 20 }, { mouse: 5, frog: 15 }]) {
+    assert.equal(game.status, 'ready');
+    assert.equal(game.activeDurationMs, 0);
+    assert.deepEqual(game.caught, Object.fromEntries(Object.keys(expected).map((type) => [type, 0])));
+    const captures = Object.fromEntries(Object.keys(expected).map((type) => [type, 0]));
+    const quota = Object.values(expected).reduce((sum, count) => sum + count, 0);
+    game.start();
+    for (let count = 1; count <= quota; count += 1) {
+      const before = game.prey.length;
+      const type = catchNextPrey(game);
+      captures[type] += 1;
+      assert.ok(captures[type] <= expected[type]);
+      assert.equal(game.snake.length, 3);
+      assert.equal(game.status, 'running');
+      if (count < quota) {
+        assert.equal(game.phase, 'hunting');
+        assert.equal(game.portal, null);
+        assert.ok(game.prey.length >= 1 && game.prey.length <= 2);
+        if (before === 2) assert.equal(game.prey.length, 1);
+        for (const prey of game.prey) {
+          assert.equal(game.isWall(prey), false);
+          assert.equal(game.snake.some((cell) => cell.x === prey.x && cell.y === prey.y), false);
+        }
+      }
+    }
+    assert.deepEqual(captures, expected);
+    assert.deepEqual(game.caught, expected);
+    assert.equal(game.prey.length, 0);
+    assert.equal(game.phase, 'portal');
+    game.portal = { x: game.snake[0].x + 1, y: game.snake[0].y };
+    game.tick();
+    if (game.status === 'levelcomplete') game.nextLevel();
+  }
+  assert.equal(game.totalCaught, 40);
+  assert.equal(game.status, 'won');
+  assert.equal(game.completedLevels.length, 2);
+});
+
+test('a wave is not refilled until its last prey is caught, and an odd final quota spawns only one', () => {
+  const rules = onePreyRules();
+  rules.levels[0].preyCounts.mouse = 3;
+  const game = new HuntGame({ rules, random: () => .5 });
+  game.start();
+  assert.equal(game.prey.length, 2);
+  const remainingId = game.prey[1].id;
+  catchNextPrey(game);
+  assert.equal(game.prey.length, 1);
+  assert.equal(game.prey[0].id, remainingId);
+  catchNextPrey(game);
+  assert.equal(game.prey.length, 1);
+  assert.notEqual(game.prey[0].id, remainingId);
+  assert.equal(game.phase, 'hunting');
+  catchNextPrey(game);
+  assert.equal(game.phase, 'portal');
+  assert.equal(game.caught.mouse, 3);
+});
+
+test('newly spawned prey wait a full movement interval even late in a stage', () => {
+  const game = new HuntGame({ random: () => 0 });
+  game.start();
+  game.levelTicks = 120;
+  catchNextPrey(game);
+  const spawnedAt = game.levelTicks;
+  const position = { x: game.prey[0].x, y: game.prey[0].y };
+  game.movePrey();
+  assert.deepEqual({ x: game.prey[0].x, y: game.prey[0].y }, position);
+  game.levelTicks = spawnedAt + 9;
+  game.movePrey();
+  assert.deepEqual({ x: game.prey[0].x, y: game.prey[0].y }, position);
+  game.levelTicks = spawnedAt + 10;
+  game.movePrey();
+  assert.equal(Math.abs(game.prey[0].x - position.x) + Math.abs(game.prey[0].y - position.y), 1);
 });
 
 test('catching the last prey keeps snake length fixed and opens a portal without completing the stage', () => {
@@ -142,8 +231,8 @@ test('prey movement never enters a wall, the snake, or another prey cell', () =>
   assert.notDeepEqual(game.prey, original);
 });
 
-test('mice move one cell every 1500 ms and frogs move two cells every 3000 ms', () => {
-  for (const [type, ticks, travel] of [['mouse', 12, 1], ['frog', 24, 2]]) {
+test('mice move one cell every 1250 ms and frogs move two cells every 3000 ms', () => {
+  for (const [type, ticks, travel] of [['mouse', 10, 1], ['frog', 24, 2]]) {
     const game = new HuntGame({ random: () => 0 });
     game.prey = [{ id: 'prey', type, x: 8, y: 8, lastMoveAtMs: 0 }];
     game.levelTicks = ticks - 1;
@@ -163,8 +252,9 @@ test('mice move one cell every 1500 ms and frogs move two cells every 3000 ms', 
   }
 });
 
-test('frogs wait instead of making a one-cell hop when a full escape jump would hit a wall', () => {
+test('frogs wait instead of making a one-cell hop when every full jump is blocked', () => {
   const game = new HuntGame({ random: () => 0 });
+  game.movement.snake = [{ x: 12, y: 12 }, { x: 2, y: 2 }, { x: 1, y: 4 }];
   game.prey = [{ id: 'frog', type: 'frog', x: 1, y: 2 }];
   game.levelTicks = 24;
   game.movePrey();
@@ -172,14 +262,79 @@ test('frogs wait instead of making a one-cell hop when a full escape jump would 
 });
 
 test('frogs cannot jump through body cells or land on them', () => {
-  for (const blockers of [[{ x: 3, y: 2 }, { x: 2, y: 3 }], [{ x: 3, y: 1 }, { x: 1, y: 3 }]]) {
+  for (const blockers of [[{ x: 2, y: 1 }, { x: 1, y: 2 }], [{ x: 3, y: 1 }, { x: 1, y: 3 }]]) {
     const game = new HuntGame({ random: () => 0 });
     game.movement.snake = [{ x: 12, y: 12 }, ...blockers];
-    game.prey = [{ id: 'frog', type: 'frog', x: 3, y: 3 }];
+    game.prey = [{ id: 'frog', type: 'frog', x: 1, y: 1 }];
     game.levelTicks = 24;
     game.movePrey();
-    assert.deepEqual([game.prey[0].x, game.prey[0].y], [3, 3]);
+    assert.deepEqual([game.prey[0].x, game.prey[0].y], [1, 1]);
   }
+});
+
+test('distant prey can choose any safe direction instead of always fleeing the snake', () => {
+  for (const type of ['mouse', 'frog']) {
+    const game = new HuntGame();
+    const destinations = new Set();
+    for (const draw of [.05, .3, .6, .9]) {
+      game.random = () => draw;
+      game.prey = [{ id: 'wanderer', type, x: 8, y: 8 }];
+      game.levelTicks = 24;
+      game.movePrey();
+      destinations.add(`${game.prey[0].x},${game.prey[0].y}`);
+    }
+    assert.equal(destinations.size, 4);
+  }
+});
+
+test('nearby prey favor escape directions while keeping other safe moves possible', () => {
+  const game = new HuntGame();
+  let fartherMoves = 0;
+  for (let index = 0; index < 100; index += 1) {
+    game.random = () => (index + .5) / 100;
+    game.prey = [{ id: 'nearby', type: 'mouse', x: 10, y: 10 }];
+    game.levelTicks = 10;
+    game.movePrey();
+    if (Math.abs(game.prey[0].x - 12) + Math.abs(game.prey[0].y - 12) > 4) fartherMoves += 1;
+  }
+  assert.ok(fartherMoves > 60);
+  assert.ok(fartherMoves < 100);
+});
+
+test('prey can leave a corner and favor returning inland when the snake is far away', () => {
+  const game = new HuntGame({ random: () => .5 });
+  game.prey = [{ id: 'corner', type: 'mouse', x: 1, y: 1 }];
+  for (const tick of [10, 20]) { game.levelTicks = tick; game.movePrey(); }
+  assert.deepEqual([game.prey[0].x, game.prey[0].y], [2, 2]);
+  let inwardMoves = 0;
+  for (let index = 0; index < 100; index += 1) {
+    game.random = () => (index + .5) / 100;
+    game.prey = [{ id: 'edge', type: 'mouse', x: 1, y: 8 }];
+    game.levelTicks = 10;
+    game.movePrey();
+    if (game.prey[0].x === 2) inwardMoves += 1;
+  }
+  assert.ok(inwardMoves > 50);
+});
+
+test('a longer seeded simulation keeps mice and frogs safe without collecting them at the edges', () => {
+  let seed = 12345;
+  const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; };
+  const game = new HuntGame({ random });
+  game.prey = [{ id: 'mouse', type: 'mouse', x: 1, y: 1 }, { id: 'frog', type: 'frog', x: 22, y: 22 }];
+  const interiorVisits = { mouse: 0, frog: 0 };
+  for (let tick = 1; tick <= 6000; tick += 1) {
+    game.levelTicks = tick;
+    game.movePrey();
+    assert.equal(new Set(game.prey.map((prey) => `${prey.x},${prey.y}`)).size, 2);
+    for (const prey of game.prey) {
+      assert.equal(game.isWall(prey), false);
+      assert.equal(game.snake.some((cell) => cell.x === prey.x && cell.y === prey.y), false);
+      if (prey.x > 2 && prey.x < 21 && prey.y > 2 && prey.y < 21) interiorVisits[prey.type] += 1;
+    }
+  }
+  assert.ok(interiorVisits.mouse > 3000);
+  assert.ok(interiorVisits.frog > 3000);
 });
 
 test('both stages reset to the same 1000-point bonus and one-minute grace period', () => {

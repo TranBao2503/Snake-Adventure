@@ -6,14 +6,14 @@ Backend Node.js + Express cho Snake Adventure. Phần `backend` gồm API, nghi�
 
 Mở `demo/classic/index.html` bằng trình duyệt để chơi khách. Để nhập tên và dùng API, sau khi cài dependency của backend, chạy `node demo/classic/server.mjs` từ thư mục gốc rồi truy cập `http://127.0.0.1:4173`. Server demo phục vụ cả giao diện lẫn API, không cần chạy thêm cổng 3000; dùng bộ nhớ và cookie riêng. Xem [hướng dẫn demo dành cho FE](demo/classic/README.md).
 
-Classic có tường bao, tăng trưởng, va chạm và chơi lại. [The Hunt](demo/hunt/README.md) hiện có 2 màn đã cấu hình: 20 chuột; sau đó 5 chuột + 15 ếch. Rắn giữ nguyên chiều dài, bắt đủ mồi mới mở cổng, vào cổng mới qua màn. Mỗi màn có 1.000 điểm thời gian, giữ nguyên trong 60 giây đầu, rồi trừ 10 điểm/giây đến 0. Chuột 100 điểm, ếch 150 điểm. Người chơi có tên đã lưu được điểm Hunt qua API; khách không được lưu.
+Classic có tường bao, tăng trưởng, va chạm và chơi lại. [The Hunt](demo/hunt/README.md) hiện có 2 màn đã cấu hình: tổng 20 chuột; sau đó tổng 5 chuột + 15 ếch. Mồi xuất hiện từng đợt ngẫu nhiên 1–2 con, ăn hết đợt mới sinh thêm cho đủ chỉ tiêu màn. Rắn giữ nguyên chiều dài, bắt đủ mồi mới mở cổng, vào cổng mới qua màn. Mỗi màn có 1.000 điểm thời gian, giữ nguyên trong 60 giây đầu, rồi trừ 10 điểm/giây đến 0. Chuột 100 điểm, ếch 150 điểm. Người chơi có tên đã lưu được điểm Hunt qua API; khách không được lưu.
 
 ## Trạng thái hiện tại
 
 - Luồng người chơi hiện tại: **chỉ nhập tên, không mật khẩu**, hoặc chọn **chơi khách**. API tên người chơi tạo/khôi phục hồ sơ và đặt cookie phiên; API chơi khách thu hồi phiên cũ và không cấp quyền lưu điểm.
 - Đã có thông tin phiên, cấu hình game, lưu thành tích, kỷ lục cá nhân, lịch sử và bảng xếp hạng. API tài khoản có mật khẩu cũ vẫn giữ để tương thích; tên đó không thể bị truy cập qua API chỉ nhập tên.
 - Repository hiện tại dùng `Map` trong bộ nhớ của tiến trình để FE có thể thử API. **Khởi động lại server sẽ mất tài khoản, phiên đăng nhập và thành tích.** Không có file dữ liệu được ghi ra đĩa.
-- Luật Hunt đã chốt trong `shared/hunt-rules.js`, được backend và trình duyệt dùng chung. Chuột đi 1 ô mỗi 1.500 ms; ếch nhảy đúng 2 ô mỗi 3.000 ms. Cả hai chọn ô xa đầu rắn hơn và tránh tường, thân rắn, mồi khác; nếu không có đường thoát hợp lệ thì chờ lần tiếp theo.
+- Luật Hunt trong `shared/hunt-rules.js` được backend và trình duyệt dùng chung. Chuột đi 1 ô mỗi 1.250 ms; ếch nhảy đúng 2 ô mỗi 3.000 ms. Mồi đi ngẫu nhiên khi ở xa rắn, ưu tiên né khi đầu rắn trong phạm vi 5 ô Manhattan và ưu tiên quay vào trong khi sát biên mà rắn ở xa. Mọi đường đi đều tránh tường, thân rắn và mồi khác; chỉ đứng chờ khi không có bước hợp lệ.
 - Hunt đã bật lưu điểm; điểm thời gian không âm, hết điểm không gây thua. Classic vẫn giữ `pointsPerFood: null` và trả `409 SCORING_NOT_CONFIGURED` khi lưu. Lịch sử và bảng xếp hạng ban đầu rỗng.
 - Các hệ số trong `backend/test/helpers.js` chỉ là fixture kiểm thử, **không phải thông số của game**.
 
@@ -229,7 +229,7 @@ Username dùng 3–30 ký tự ASCII gồm chữ, số và `_`; phân biệt tê
 ```json
 {
   "data": {
-    "version": "hunt-v1",
+    "version": "hunt-v2",
     "classic": { "pointsPerFood": null },
     "hunt": {
       "snakeLengthPolicy": "fixed",
@@ -239,9 +239,11 @@ Username dùng 3–30 ký tự ASCII gồm chữ, số và `_`; phân biệt tê
       "timeScoreFloor": 0,
       "timeBonusMax": 1000,
       "timePenaltyPerSecond": 10,
+      "preySpawning": { "minPerWave": 1, "maxPerWave": 2, "refillCondition": "wave_cleared" },
+      "preyMovement": { "fleeRadius": 5, "fleeWeight": 4, "edgeMargin": 2, "inwardWeight": 3 },
       "preyCatalog": [
-        { "id": "mouse", "points": 100, "moveIntervalMs": 1500, "moveDistance": 1 },
-        { "id": "frog", "points": 150, "moveIntervalMs": 3000, "moveDistance": 2 }
+        { "id": "mouse", "points": 100, "behavior": "wander_flee", "moveIntervalMs": 1250, "moveDistance": 1 },
+        { "id": "frog", "points": 150, "behavior": "wander_flee", "moveIntervalMs": 3000, "moveDistance": 2 }
       ],
       "levels": [
         { "id": "hunt-meadow", "preyCounts": { "mouse": 20 }, "timeBonusMax": 1000, "timePenaltyPerSecond": 10 },
@@ -255,13 +257,15 @@ Username dùng 3–30 ký tự ASCII gồm chữ, số và `_`; phân biệt tê
 
 FE giữ `version` từ lúc bắt đầu lượt chơi và gửi lại bằng `rulesVersion` khi lưu. Nếu `scoringConfigured[mode]` là false, có thể hiển thị “Điểm số chưa được cấu hình” và vô hiệu hóa nút lưu thành tích của chế độ đó. Backend vẫn kiểm tra trạng thái này.
 
+`preyCounts` là tổng chỉ tiêu cả màn. FE chỉ sinh 1–2 con theo `preySpawning`, chọn loại ngẫu nhiên theo số lượng còn thiếu; khi bắt hết đợt mới sinh đợt tiếp theo. Đợt cuối có thể chỉ còn 1 con. Mồi mới bắt đầu đếm nhịp di chuyển từ lúc xuất hiện, không lấy mốc bắt đầu màn. Xem [chi tiết AI và sinh mồi](demo/hunt/README.md) để dùng đúng `preyMovement`.
+
 ### Lưu thành tích Classic
 
 ```json
 {
   "runId": "550e8400-e29b-41d4-a716-446655440000",
   "mode": "classic",
-  "rulesVersion": "hunt-v1",
+  "rulesVersion": "hunt-v2",
   "foodEaten": 12,
   "activeDurationMs": 85000,
   "endReason": "collision"
@@ -280,7 +284,7 @@ Ví dụ lưu lượt đã qua màn 1, sau đó va chạm khi đang chơi màn 2
 {
   "runId": "550e8400-e29b-41d4-a716-446655440001",
   "mode": "hunt",
-  "rulesVersion": "hunt-v1",
+  "rulesVersion": "hunt-v2",
   "activeDurationMs": 100000,
   "endReason": "collision",
   "levelResults": [
@@ -297,7 +301,7 @@ Ví dụ lưu lượt đã qua màn 1, sau đó va chạm khi đang chơi màn 2
 Luật đã xác định:
 
 1. Rắn không tăng chiều dài trong The Hunt.
-2. Màn 1 có đúng 20 chuột; màn 2 có đúng 5 chuột và 15 ếch. Điểm mồi lần lượt là 2.000 và 2.750, không phụ thuộc vị trí ngẫu nhiên.
+2. Màn 1 có tổng 20 chuột; màn 2 có tổng 5 chuột và 15 ếch. Mỗi đợt chỉ có 1–2 con, bắt hết đợt mới sinh thêm theo số lượng còn thiếu. Điểm mồi lần lượt là 2.000 và 2.750, không phụ thuộc vị trí ngẫu nhiên.
 3. Ăn hết mồi chỉ mở cổng. Chỉ khi đi vào cổng mới kết thúc màn và dừng thời gian.
 4. `levelResults` chỉ chứa các màn **đã ăn hết mồi và đã vào cổng**, theo đúng thứ tự cấu hình, không lặp hoặc bỏ qua màn. Màn đang dở không đóng góp điểm vào tổng lưu.
 5. `preyCaught` phải khớp chính xác danh sách và số lượng mồi của màn.
@@ -305,7 +309,7 @@ Luật đã xác định:
 7. Thời lượng cả lượt phải lớn hơn hoặc bằng tổng thời lượng các màn hoàn thành; có thể bao gồm thời gian chơi của màn cuối đang dở.
 8. Mỗi màn bắt đầu với 1.000 điểm thời gian. 60 giây đầu giữ nguyên; sau đó trừ 10 điểm mỗi giây hoàn chỉnh. Sang màn mới, đồng hồ và điểm thời gian được đặt lại như nhau.
 9. Tại 60.000–60.999 ms vẫn còn 1.000 điểm; tại 61.000 ms còn 990; từ 160.000 ms còn 0. Điểm thời gian không âm và hết điểm không làm thua.
-10. Chuột đi 1 ô mỗi 1,5 giây; ếch nhảy 2 ô mỗi 3 giây. Cả hai đi xa đầu rắn hơn; đường đi và ô đáp không được trùng tường/thân/mồi khác. Ăn hết mồi nhưng va chạm trước khi vào cổng vẫn thua màn đó.
+10. Chuột đi 1 ô mỗi 1,25 giây; ếch nhảy 2 ô mỗi 3 giây. Cả hai đi ngẫu nhiên và ưu tiên né rắn khi ở gần; ở sát biên và xa rắn thì ưu tiên quay vào trong. Đường đi và ô đáp không được trùng tường/thân/mồi khác. Ăn hết mồi nhưng va chạm trước khi vào cổng vẫn thua màn đó.
 
 Công thức Hunt hiện tại:
 

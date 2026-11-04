@@ -471,7 +471,7 @@ function getSegmentAssetAndAngle(snake, index, direction) {
       elements['food-label'].textContent = mode === 'hunt' ? 'Mồi đã bắt' : 'Mồi đã ăn';
       document.querySelector('.swatch.food').parentElement.lastChild.textContent = mode === 'hunt' ? 'Mồi · di chuyển và né rắn' : 'Mồi · ăn để dài thêm';
       elements['demo-note'].textContent = mode === 'hunt'
-        ? 'Chuột: 100 điểm · Ếch: 150 điểm. Phải đi qua cổng mới được tính điểm màn.'
+        ? 'Mồi xuất hiện từng đợt 1–2 con, ăn hết đợt mới có thêm. Chuột: 100 điểm · Ếch: 150 điểm. Phải đi qua cổng mới được tính điểm màn.'
         : 'Hệ số điểm Classic chưa chốt. Số mồi đã ăn không phải điểm chính thức.';
       elements['score-message'].textContent = asGuest ? 'Lượt chơi khách không được lưu điểm.' : '';
       elements['player-gate'].hidden = true; elements['game-layout'].hidden = false;

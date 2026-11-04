@@ -6,9 +6,10 @@ Chọn The Hunt từ `../classic/index.html`, hoặc chạy `node demo/classic/s
 
 - Rắn giữ nguyên chiều dài 3 đốt trong cả hai màn; bắt mồi không tăng chiều dài.
 - Mỗi màn có phần giới thiệu loài mồi đặc trưng trước khi đồng hồ bắt đầu chạy.
-- Danh sách và số lượng mồi được thiết kế trước, vị trí xuất hiện ngẫu nhiên trên ô trống.
-- Chuột đi đúng 1 ô mỗi 1.500 ms. Ếch nhảy đúng 2 ô mỗi 3.000 ms. Cả hai chọn hướng xa đầu rắn hơn; kiểm tra ô trung gian và ô đáp để không trùng tường, thân hoặc mồi khác. Nếu không có đường thoát hợp lệ, con mồi đứng chờ chu kỳ tiếp theo; ếch không đổi thành bước 1 ô.
-- Ăn hết mồi chuyển từ `hunting` sang `portal`, không tự qua màn. Cổng được đặt tại ô trống có đường đi quanh thân rắn hiện tại, tìm bằng breadth-first search.
+- Tổng số mồi mỗi loại được thiết kế trước. Màn bắt đầu với 1–2 con ở vị trí ngẫu nhiên trên ô trống; ăn hết đợt mới sinh thêm 1–2 con, không bổ sung khi đợt vẫn còn mồi. Loại mồi được chọn ngẫu nhiên theo số lượng còn thiếu, không vượt chỉ tiêu. Đợt cuối có thể chỉ còn 1 con.
+- Chuột đi đúng 1 ô mỗi 1.250 ms. Ếch nhảy đúng 2 ô mỗi 3.000 ms. Mồi mới phải chờ đủ nhịp tính từ lúc xuất hiện. Cả hai đi ngẫu nhiên khi ở xa rắn, ưu tiên né khi ở gần và ưu tiên quay vào trong khi ở sát biên mà rắn ở xa.
+- Kiểm tra cả ô trung gian và ô đáp để không trùng tường, thân hoặc mồi khác. Nếu không có bước hợp lệ thì chờ chu kỳ tiếp theo; ếch không đổi thành bước 1 ô. Khi không có hướng chạy xa hơn, mồi vẫn có thể chọn một hướng hợp lệ khác để không mắc kẹt ở góc.
+- Chỉ khi đã bắt đủ tổng chỉ tiêu cả màn mới chuyển từ `hunting` sang `portal`, không tự qua màn. Ăn hết một đợt khi chưa đủ chỉ tiêu chỉ sinh đợt tiếp theo. Cổng được đặt tại ô trống có đường đi quanh thân rắn hiện tại, tìm bằng breadth-first search.
 - Chỉ khi đầu rắn đi vào cổng mới ghi kết quả màn và dừng giờ. Hành trình đến cổng được tính vào thời gian màn.
 - Mỗi màn bắt đầu với 1.000 điểm thời gian, giữ nguyên đến hết giây 60. Từ giây 61 trừ 10 điểm mỗi giây hoàn chỉnh, đến 0 thì dừng trừ. Hết điểm thời gian không gây Game Over; vẫn phải săn hết mồi và qua cổng.
 - Tạm dừng, mất focus, chuyển tab và màn giới thiệu không làm tăng thời gian chơi.
@@ -34,11 +35,19 @@ levelScore = foodScore + timeScore
 
 Ví dụ điểm thời gian: 60 giây → 1.000; 75 giây → 850; 160 giây trở đi → 0. Đồng hồ chỉ tính lúc đang chơi, bao gồm đoạn đường từ mồi cuối cùng tới cổng. Sang màn 2, đồng hồ và thưởng thời gian được đặt lại đúng như màn 1.
 
-`levels.js` chỉ là adapter của cấu hình chung, không giữ một bản hệ số riêng. Khi có API, giao diện ưu tiên luật từ `/api/v1/game-config`; khi mở file, dùng cùng luật từ file shared. Phiên bản cấu hình hiện tại là `hunt-v1`; các lượt cũ giữ phiên bản khác phải bắt đầu lại sau khi tải luật mới.
+`levels.js` chỉ là adapter của cấu hình chung, không giữ một bản hệ số riêng. Khi có API, giao diện ưu tiên luật từ `/api/v1/game-config`; khi mở file, dùng cùng luật từ file shared. Phiên bản cấu hình hiện tại là `hunt-v2`; các lượt cũ giữ phiên bản khác phải bắt đầu lại sau khi tải luật mới.
+
+### Sinh mồi và chọn hướng cho FE
+
+- `preySpawning`: `minPerWave: 1`, `maxPerWave: 2`, `refillCondition: 'wave_cleared'`. `preyCounts` luôn là tổng cả màn; `caught` đếm số đã bắt và `prey` chỉ chứa đợt đang hiện. Loại mồi mới được rút theo số lượng chưa bắt còn lại, giảm số lượng còn có thể sinh sau mỗi lần rút trong đợt.
+- `preyCatalog[].behavior: 'wander_flee'`: mọi hướng hợp lệ đều có cơ hội được chọn. Các hướng đi ngẫu nhiên có trọng số cơ bản 1.
+- `preyMovement.fleeRadius: 5`: khi khoảng cách Manhattan tới đầu rắn không quá 5 ô, hướng làm tăng khoảng cách có trọng số `fleeWeight: 4`, các hướng khác vẫn có trọng số 1.
+- Khi rắn ở xa và mồi cách tường không quá `edgeMargin: 2` ô, hướng tăng khoảng cách tới tường gần nhất có trọng số `inwardWeight: 3`; các hướng khác giữ trọng số 1. Không ép mồi chạy xa rắn mãi đến rìa map.
+- `lastMoveAtMs` được đặt bằng thời gian màn tại lúc mồi xuất hiện; không đặt về 0 ở mỗi đợt mới. Tạm dừng không làm mồi di chuyển hoặc sinh thêm.
 
 ## Code và tích hợp
 
-- `../../shared/hunt-rules.js`: quota, điểm, thời gian và tốc độ chung.
+- `../../shared/hunt-rules.js`: quota, điểm, thời gian, đợt sinh mồi, tốc độ và tham số chọn hướng chung.
 - `levels.js`: adapter đưa luật dùng chung vào trình duyệt.
 - `engine.js`: `HuntGame`, không phụ thuộc DOM; dùng `ClassicGame` cho di chuyển và va chạm, tách riêng mồi/cổng/thời gian/màn.
 - `../classic/game.js`: vẽ bản đồ, sprite rắn, hình con mồi và cổng, HUD, giới thiệu và kết quả màn.
@@ -56,4 +65,4 @@ Trạng thái: `ready → running → levelcomplete → ready`, hoặc `running 
 node --test demo/hunt/engine.test.mjs
 ```
 
-Bao gồm: quota 20/5+15, chiều dài cố định, cổng có thể tiếp cận, thời gian chạy đến cổng, tạm dừng, nhịp 1,5/3 giây, ếch nhảy đủ hai ô, AI tránh ô cấm, điểm thời gian về 0 không thua, va chạm sau khi mở cổng và đối chiếu công thức với backend. `backend/test/hunt-rules.test.js` kiểm tra thêm lưu điểm thực tế theo luật đã chốt.
+Bao gồm: sinh từng đợt 1–2 con và chỉ sinh lại khi ăn hết đợt, đợt cuối lẻ, quota 20/5+15, nhịp di chuyển tính từ lúc sinh, đi ngẫu nhiên và né rắn ở gần, thoát góc và ưu tiên quay vào trong, mô phỏng dài không dồn mồi ở rìa, chiều dài cố định, cổng có thể tiếp cận, thời gian chạy đến cổng, tạm dừng, nhịp 1,25/3 giây, ếch nhảy đủ hai ô, AI tránh ô cấm, điểm thời gian về 0 không thua, va chạm sau khi mở cổng và đối chiếu công thức với backend. `backend/test/hunt-rules.test.js` kiểm tra thêm cấu hình sinh mồi qua API và lưu điểm thực tế theo luật đã chốt.

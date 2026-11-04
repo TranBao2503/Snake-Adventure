@@ -38,7 +38,7 @@ Truy cập `http://127.0.0.1:4173`. Dừng server bằng Ctrl+C. Đổi cổng b
 
 ## The Hunt
 
-Xem [luật và cấu trúc The Hunt](../hunt/README.md). Màn 1: 20 chuột. Màn 2: 5 chuột + 15 ếch. Chuột đi 1 ô mỗi 1,5 giây; ếch nhảy 2 ô mỗi 3 giây. Cả hai tránh xa đầu rắn và không đi xuyên tường/thân.
+Xem [luật và cấu trúc The Hunt](../hunt/README.md). Màn 1: tổng 20 chuột. Màn 2: tổng 5 chuột + 15 ếch. Mỗi đợt sinh ngẫu nhiên 1–2 con, bắt hết đợt mới xuất hiện thêm cho đủ chỉ tiêu. Chuột đi 1 ô mỗi 1,25 giây; ếch nhảy 2 ô mỗi 3 giây. Mồi đi ngẫu nhiên khi ở xa rắn, ưu tiên né khi đầu rắn trong phạm vi 5 ô Manhattan và ưu tiên quay vào trong khi ở sát biên mà rắn ở xa. Mồi không đi xuyên tường/thân.
 
 Rắn luôn dài 3 đốt trong Hunt hiện tại. Bắt hết mồi chỉ mở cổng; phải vào cổng mới hoàn thành màn và dừng giờ. Mỗi màn có 1.000 điểm thời gian, giữ nguyên trong 60 giây đầu rồi trừ 10 điểm mỗi giây hoàn chỉnh, dừng ở 0. Hết điểm thời gian vẫn được chơi tiếp. HUD hiển thị quota từng loại, điểm và thời gian vượt mốc; va chạm khi cổng đã mở vẫn thua.
 

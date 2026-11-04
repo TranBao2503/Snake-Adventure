@@ -2,7 +2,7 @@ import '../../../shared/hunt-rules.js';
 
 // Classic scoring is undecided; Hunt uses the user-approved shared configuration.
 export const gameRules = {
-  version: 'hunt-v1',
+  version: 'hunt-v2',
   classic: {
     pointsPerFood: null,
   },

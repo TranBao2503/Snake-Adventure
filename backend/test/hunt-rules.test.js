@@ -18,9 +18,9 @@ function huntRun(durations = [45000, 45000]) {
 
 test('approved Hunt rules share the same timer and specify the exact movement and score values', () => {
   assert.deepEqual(gameRules.hunt.preyCatalog.map((prey) => [prey.id, prey.points, prey.moveIntervalMs, prey.moveDistance]), [
-    ['mouse', 100, 1500, 1], ['frog', 150, 3000, 2],
+    ['mouse', 100, 1250, 1], ['frog', 150, 3000, 2],
   ]);
-  assert.ok(gameRules.hunt.preyCatalog.every((prey) => prey.behavior === 'flee'));
+  assert.ok(gameRules.hunt.preyCatalog.every((prey) => prey.behavior === 'wander_flee'));
   assert.ok(gameRules.hunt.levels.every((level) => level.timeBonusMax === 1000 && level.timePenaltyPerSecond === 10));
   assert.equal(gameRules.hunt.timeGraceSeconds, 60);
   assert.equal(gameRules.hunt.timeScoreFloor, 0);
@@ -58,6 +58,10 @@ test('the backend requires exact quotas and portal entry before counting a stage
 
 test('named players can now save and rank an actual configured Hunt run, while guests cannot', async (t) => {
   const api = await harness(t);
+  const config = (await api.request('/game-config')).body.data;
+  assert.equal(config.version, 'hunt-v2');
+  assert.deepEqual(config.hunt.preySpawning, { minPerWave: 1, maxPerWave: 2, refillCondition: 'wave_cleared' });
+  assert.equal(config.hunt.preyCatalog.find((prey) => prey.id === 'mouse').moveIntervalMs, 1250);
   const named = await api.request('/auth/player', { method: 'POST', body: { username: 'Hunt Player' } });
   const cookie = named.headers.get('set-cookie').split(';')[0];
   const body = huntRun();
