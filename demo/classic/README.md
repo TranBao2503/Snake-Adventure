@@ -1,6 +1,6 @@
 # Snake Adventure — Classic & The Hunt demo
 
-Demo trong repository, có màn chọn tên/chơi khách và hai chế độ Classic/The Hunt. Giữ các sprite rắn hiện có trong `assets/`; bản đồ và con mồi Hunt vẽ bằng Canvas. Không có database hoặc migration.
+Demo trong repository, có màn chọn tên/chơi khách và hai chế độ Classic/The Hunt. Giữ các sprite rắn và dùng ảnh chuột/ếch từ nhánh FE trong `assets/`; bản đồ và nhân vật được vẽ bằng Canvas. Không có database hoặc migration.
 
 ## Mở demo
 
@@ -40,7 +40,7 @@ Truy cập `http://127.0.0.1:4173`. Dừng server bằng Ctrl+C. Đổi cổng b
 
 Xem [luật và cấu trúc The Hunt](../hunt/README.md). Màn 1: tổng 20 chuột. Màn 2: tổng 5 chuột + 15 ếch. Mỗi đợt sinh ngẫu nhiên 1–2 con, bắt hết đợt mới xuất hiện thêm cho đủ chỉ tiêu. Chuột đi 1 ô mỗi 1,25 giây; ếch nhảy 2 ô mỗi 3 giây. Mồi đi ngẫu nhiên khi ở xa rắn, ưu tiên né khi đầu rắn trong phạm vi 5 ô Manhattan và ưu tiên quay vào trong khi ở sát biên mà rắn ở xa. Mồi không đi xuyên tường/thân.
 
-Rắn luôn dài 3 đốt trong Hunt hiện tại. Bắt hết mồi chỉ mở cổng; phải vào cổng mới hoàn thành màn và dừng giờ. Mỗi màn có 1.000 điểm thời gian, giữ nguyên trong 60 giây đầu rồi trừ 10 điểm mỗi giây hoàn chỉnh, dừng ở 0. Hết điểm thời gian vẫn được chơi tiếp. HUD hiển thị quota từng loại, điểm và thời gian vượt mốc; va chạm khi cổng đã mở vẫn thua.
+Rắn Hunt luôn dài 7 đốt theo cấu hình `initialSnakeLength`, kể cả ở màn giới thiệu và sau khi chơi lại. Engine tạo đủ thân trước khi sinh mồi; Classic vẫn bắt đầu với 3 đốt. Bắt hết mồi chỉ mở cổng; phải vào cổng mới hoàn thành màn và dừng giờ. Mỗi màn có 1.000 điểm thời gian, giữ nguyên trong 60 giây đầu rồi trừ 10 điểm mỗi giây hoàn chỉnh, dừng ở 0. Hết điểm thời gian vẫn được chơi tiếp. HUD hiển thị quota từng loại, điểm và thời gian vượt mốc; va chạm khi cổng đã mở vẫn thua.
 
 ## Dành cho FE
 

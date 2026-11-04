@@ -60,6 +60,7 @@ test('named players can now save and rank an actual configured Hunt run, while g
   const api = await harness(t);
   const config = (await api.request('/game-config')).body.data;
   assert.equal(config.version, 'hunt-v2');
+  assert.equal(config.hunt.initialSnakeLength, 7);
   assert.deepEqual(config.hunt.preySpawning, { minPerWave: 1, maxPerWave: 2, refillCondition: 'wave_cleared' });
   assert.equal(config.hunt.preyCatalog.find((prey) => prey.id === 'mouse').moveIntervalMs, 1250);
   const named = await api.request('/auth/player', { method: 'POST', body: { username: 'Hunt Player' } });

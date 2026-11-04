@@ -4,7 +4,7 @@ Chọn The Hunt từ `../classic/index.html`, hoặc chạy `node demo/classic/s
 
 ## Đặc trưng đã triển khai
 
-- Rắn giữ nguyên chiều dài 3 đốt trong cả hai màn; bắt mồi không tăng chiều dài.
+- Rắn giữ nguyên chiều dài 7 đốt theo bản FE trong cả hai màn; bắt mồi không tăng chiều dài. Engine tạo đủ thân trước khi sinh mồi, nên mồi không thể trùng các đốt đuôi vừa thêm; chiều dài cũng đúng ngay ở màn giới thiệu và sau khi chơi lại.
 - Mỗi màn có phần giới thiệu loài mồi đặc trưng trước khi đồng hồ bắt đầu chạy.
 - Tổng số mồi mỗi loại được thiết kế trước. Màn bắt đầu với 1–2 con ở vị trí ngẫu nhiên trên ô trống; ăn hết đợt mới sinh thêm 1–2 con, không bổ sung khi đợt vẫn còn mồi. Loại mồi được chọn ngẫu nhiên theo số lượng còn thiếu, không vượt chỉ tiêu. Đợt cuối có thể chỉ còn 1 con.
 - Chuột đi đúng 1 ô mỗi 1.250 ms. Ếch nhảy đúng 2 ô mỗi 3.000 ms. Mồi mới phải chờ đủ nhịp tính từ lúc xuất hiện. Cả hai đi ngẫu nhiên khi ở xa rắn, ưu tiên né khi ở gần và ưu tiên quay vào trong khi ở sát biên mà rắn ở xa.
@@ -39,6 +39,7 @@ Ví dụ điểm thời gian: 60 giây → 1.000; 75 giây → 850; 160 giây tr
 
 ### Sinh mồi và chọn hướng cho FE
 
+- `initialSnakeLength: 7`: engine đọc cấu hình chung khi tạo `HuntGame` và khởi tạo đủ thân trước khi sinh mồi ở từng màn/chơi lại. Không nối thêm thân rắn trong renderer hoặc sau `game.start()`. Classic vẫn bắt đầu với 3 đốt.
 - `preySpawning`: `minPerWave: 1`, `maxPerWave: 2`, `refillCondition: 'wave_cleared'`. `preyCounts` luôn là tổng cả màn; `caught` đếm số đã bắt và `prey` chỉ chứa đợt đang hiện. Loại mồi mới được rút theo số lượng chưa bắt còn lại, giảm số lượng còn có thể sinh sau mỗi lần rút trong đợt.
 - `preyCatalog[].behavior: 'wander_flee'`: mọi hướng hợp lệ đều có cơ hội được chọn. Các hướng đi ngẫu nhiên có trọng số cơ bản 1.
 - `preyMovement.fleeRadius: 5`: khi khoảng cách Manhattan tới đầu rắn không quá 5 ô, hướng làm tăng khoảng cách có trọng số `fleeWeight: 4`, các hướng khác vẫn có trọng số 1.
@@ -50,7 +51,7 @@ Ví dụ điểm thời gian: 60 giây → 1.000; 75 giây → 850; 160 giây tr
 - `../../shared/hunt-rules.js`: quota, điểm, thời gian, đợt sinh mồi, tốc độ và tham số chọn hướng chung.
 - `levels.js`: adapter đưa luật dùng chung vào trình duyệt.
 - `engine.js`: `HuntGame`, không phụ thuộc DOM; dùng `ClassicGame` cho di chuyển và va chạm, tách riêng mồi/cổng/thời gian/màn.
-- `../classic/game.js`: vẽ bản đồ, sprite rắn, hình con mồi và cổng, HUD, giới thiệu và kết quả màn.
+- `../classic/game.js`: vẽ bản đồ, sprite rắn, ảnh chuột/ếch từ FE xoay theo hướng di chuyển, cổng, HUD, giới thiệu và kết quả màn. Ảnh nằm trong `../classic/assets/Mouse.png` và `Frog.png`; có hình dự phòng khi ảnh chưa tải xong.
 - `../classic/player-session.js`: chặn lưu cho khách; gửi kết quả bằng cookie của tên đã chọn.
 
 Trạng thái: `ready → running → levelcomplete → ready`, hoặc `running → won/gameover`. `phase` tách `hunting`, `portal`, `complete`; `paused` giữ nguyên phase.

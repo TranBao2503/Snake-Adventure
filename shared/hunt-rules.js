@@ -7,6 +7,7 @@
   // Both the browser and backend load this file as their source of Hunt rules.
   globalThis.SnakeHuntRules = {
     snakeLengthPolicy: 'fixed',
+    initialSnakeLength: 7,
     completionCondition: 'all_prey_caught_then_enter_portal',
     timeGraceSeconds: 60,
     timePenaltyRounding: 'whole_seconds',

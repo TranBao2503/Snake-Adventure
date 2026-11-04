@@ -11,7 +11,7 @@ async function start(t) {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
-test('the demo serves its HTML, both engines, session client, styles, and existing snake artwork', async (t) => {
+test('the demo serves its HTML, both engines, session client, styles, and snake and prey artwork', async (t) => {
   const base = await start(t);
   const response = await fetch(base);
   assert.equal(response.status, 200);
@@ -20,9 +20,15 @@ test('the demo serves its HTML, both engines, session client, styles, and existi
   assert.match(html, /id="guest-play"/);
   assert.match(html, /value="hunt"/);
   const assets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
-  for (const path of [...assets, '/assets/Head1.png', '/classic/index.html']) {
+  for (const path of [...assets, '/assets/Head1.png', '/assets/Frog.png', '/assets/Mouse.png',
+    '/classic/assets/Frog.png', '/classic/assets/Mouse.png', '/classic/index.html']) {
     const asset = await fetch(new URL(path, `${base}/`));
     assert.equal(asset.status, 200, path);
+    if (path.endsWith('.png')) {
+      assert.equal(asset.headers.get('content-type'), 'image/png');
+      const signature = new Uint8Array(await asset.arrayBuffer()).slice(0, 8);
+      assert.deepEqual([...signature], [137, 80, 78, 71, 13, 10, 26, 10]);
+    }
   }
 });
 
@@ -49,6 +55,7 @@ test('the demo does not expose project files or local configuration', async (t) 
   }
   const config = await (await fetch(`${base}/api/v1/game-config`)).json();
   assert.equal(config.data.classic.pointsPerFood, null);
+  assert.equal(config.data.hunt.initialSnakeLength, 7);
   assert.deepEqual(config.data.hunt.levels[0].preyCounts, { mouse: 20 });
   assert.deepEqual(config.data.hunt.levels[1].preyCounts, { mouse: 5, frog: 15 });
   assert.deepEqual(config.data.scoringConfigured, { classic: false, hunt: true });

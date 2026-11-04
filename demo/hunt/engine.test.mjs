@@ -22,11 +22,12 @@ function catchLastPrey(game) {
 }
 
 function catchNextPrey(game) {
-  game.movement.snake = [{ x: 4, y: 4 }, { x: 3, y: 4 }, { x: 2, y: 4 }];
+  const headX = Math.max(4, game.initialLength);
+  game.movement.snake = Array.from({ length: game.initialLength }, (_, index) => ({ x: headX - index, y: 4 }));
   game.movement.direction = 'right';
   game.movement.turns = [];
   const prey = game.prey[0];
-  Object.assign(prey, { x: 5, y: 4 });
+  Object.assign(prey, { x: headX + 1, y: 4 });
   game.tick();
   return prey.type;
 }
@@ -35,6 +36,9 @@ test('both stages begin with one or two prey on distinct free cells', () => {
   for (const random of [() => 0, () => .5, () => 1]) {
     const game = new HuntGame({ random });
     for (let level = 0; level < 2; level += 1) {
+      assert.equal(game.snake.length, 7);
+      assert.equal(new Set(game.snake.map((cell) => `${cell.x},${cell.y}`)).size, 7);
+      assert.ok(game.snake.every((cell) => !game.isWall(cell)));
       assert.ok(game.prey.length >= 1 && game.prey.length <= 2);
       assert.equal(new Set(game.prey.map((prey) => `${prey.x},${prey.y}`)).size, game.prey.length);
       for (const prey of game.prey) {
@@ -44,6 +48,23 @@ test('both stages begin with one or two prey on distinct free cells', () => {
       game.status = 'levelcomplete';
       if (level === 0) game.nextLevel();
     }
+  }
+});
+
+test('initial length is configurable, fits smaller boards, and survives a restart', () => {
+  const game = new HuntGame({ size: 8, initialLength: 5, random: () => 0 });
+  assert.equal(game.snake.length, 5);
+  assert.ok(game.snake.every((cell) => !game.isWall(cell)));
+  game.start();
+  game.tick();
+  assert.equal(game.status, 'running');
+  assert.equal(game.snake.length, 5);
+  game.reset();
+  assert.equal(game.status, 'ready');
+  assert.equal(game.snake.length, 5);
+  assert.ok(game.prey.every((prey) => !game.snake.some((cell) => cell.x === prey.x && cell.y === prey.y)));
+  for (const initialLength of [2, 7.5, 23]) {
+    assert.throws(() => new HuntGame({ initialLength }), /Initial snake length/);
   }
 });
 
@@ -62,7 +83,7 @@ test('successive waves keep exact quotas and only the final capture opens each s
       const type = catchNextPrey(game);
       captures[type] += 1;
       assert.ok(captures[type] <= expected[type]);
-      assert.equal(game.snake.length, 3);
+      assert.equal(game.snake.length, 7);
       assert.equal(game.status, 'running');
       if (count < quota) {
         assert.equal(game.phase, 'hunting');
@@ -128,7 +149,7 @@ test('catching the last prey keeps snake length fixed and opens a portal without
   const game = new HuntGame({ rules: onePreyRules() });
   game.start();
   catchLastPrey(game);
-  assert.equal(game.snake.length, 3);
+  assert.equal(game.snake.length, 7);
   assert.equal(game.totalCaught, 1);
   assert.equal(game.prey.length, 0);
   assert.equal(game.phase, 'portal');
@@ -187,7 +208,7 @@ test('pause and stage introductions freeze time, while the next stage restores t
   game.nextLevel();
   assert.equal(game.status, 'ready');
   assert.equal(game.activeDurationMs, 0);
-  assert.equal(game.snake.length, 3);
+  assert.equal(game.snake.length, 7);
   assert.equal(game.completedLevels.length, 1);
 });
 
@@ -421,6 +442,7 @@ test('wall collisions still end the Hunt and restart clears the entire campaign'
   assert.equal(game.reason, 'wall');
   game.reset();
   assert.equal(game.status, 'ready');
+  assert.equal(game.snake.length, 7);
   assert.equal(game.levelIndex, 0);
   assert.equal(game.totalCaught, 0);
   assert.deepEqual(game.completedLevels, []);

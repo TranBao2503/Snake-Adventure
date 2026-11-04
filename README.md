@@ -6,7 +6,7 @@ Backend Node.js + Express cho Snake Adventure. Phần `backend` gồm API, nghi�
 
 Mở `demo/classic/index.html` bằng trình duyệt để chơi khách. Để nhập tên và dùng API, sau khi cài dependency của backend, chạy `node demo/classic/server.mjs` từ thư mục gốc rồi truy cập `http://127.0.0.1:4173`. Server demo phục vụ cả giao diện lẫn API, không cần chạy thêm cổng 3000; dùng bộ nhớ và cookie riêng. Xem [hướng dẫn demo dành cho FE](demo/classic/README.md).
 
-Classic có tường bao, tăng trưởng, va chạm và chơi lại. [The Hunt](demo/hunt/README.md) hiện có 2 màn đã cấu hình: tổng 20 chuột; sau đó tổng 5 chuột + 15 ếch. Mồi xuất hiện từng đợt ngẫu nhiên 1–2 con, ăn hết đợt mới sinh thêm cho đủ chỉ tiêu màn. Rắn giữ nguyên chiều dài, bắt đủ mồi mới mở cổng, vào cổng mới qua màn. Mỗi màn có 1.000 điểm thời gian, giữ nguyên trong 60 giây đầu, rồi trừ 10 điểm/giây đến 0. Chuột 100 điểm, ếch 150 điểm. Người chơi có tên đã lưu được điểm Hunt qua API; khách không được lưu.
+Classic có tường bao, tăng trưởng, va chạm và chơi lại. [The Hunt](demo/hunt/README.md) hiện có 2 màn đã cấu hình: tổng 20 chuột; sau đó tổng 5 chuột + 15 ếch. Mồi xuất hiện từng đợt ngẫu nhiên 1–2 con, ăn hết đợt mới sinh thêm cho đủ chỉ tiêu màn. Rắn Hunt giữ nguyên chiều dài 7 đốt theo bản FE, được engine khởi tạo trước khi sinh mồi; bắt đủ mồi mới mở cổng, vào cổng mới qua màn. Mỗi màn có 1.000 điểm thời gian, giữ nguyên trong 60 giây đầu, rồi trừ 10 điểm/giây đến 0. Chuột 100 điểm, ếch 150 điểm. Người chơi có tên đã lưu được điểm Hunt qua API; khách không được lưu.
 
 ## Trạng thái hiện tại
 
@@ -233,6 +233,7 @@ Username dùng 3–30 ký tự ASCII gồm chữ, số và `_`; phân biệt tê
     "classic": { "pointsPerFood": null },
     "hunt": {
       "snakeLengthPolicy": "fixed",
+      "initialSnakeLength": 7,
       "completionCondition": "all_prey_caught_then_enter_portal",
       "timeGraceSeconds": 60,
       "timePenaltyRounding": "whole_seconds",
@@ -258,6 +259,8 @@ Username dùng 3–30 ký tự ASCII gồm chữ, số và `_`; phân biệt tê
 FE giữ `version` từ lúc bắt đầu lượt chơi và gửi lại bằng `rulesVersion` khi lưu. Nếu `scoringConfigured[mode]` là false, có thể hiển thị “Điểm số chưa được cấu hình” và vô hiệu hóa nút lưu thành tích của chế độ đó. Backend vẫn kiểm tra trạng thái này.
 
 `preyCounts` là tổng chỉ tiêu cả màn. FE chỉ sinh 1–2 con theo `preySpawning`, chọn loại ngẫu nhiên theo số lượng còn thiếu; khi bắt hết đợt mới sinh đợt tiếp theo. Đợt cuối có thể chỉ còn 1 con. Mồi mới bắt đầu đếm nhịp di chuyển từ lúc xuất hiện, không lấy mốc bắt đầu màn. Xem [chi tiết AI và sinh mồi](demo/hunt/README.md) để dùng đúng `preyMovement`.
+
+`initialSnakeLength` là chiều dài rắn Hunt ở đầu mỗi màn và khi chơi lại. Engine tạo đủ thân rắn trước khi chọn ô sinh mồi; giao diện không nối thêm đốt sau khi engine đã chuẩn bị màn. Demo dùng sprite `Frog.png` và `Mouse.png` từ nhánh FE, xoay theo hướng di chuyển; khi ảnh chưa tải xong thì vẽ hình dự phòng.
 
 ### Lưu thành tích Classic
 

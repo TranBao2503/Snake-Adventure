@@ -37,8 +37,8 @@
   assets.turningRight[1].src = 'assets/TurningRight2.png';
   assets.tail.src = 'assets/Tail1.png';
   assets.food.src = 'assets/food.png';
-  assets.frog.src = 'assets/Frog.png'; 
-  assets.mouse.src = 'assets/Mouse.png'; 
+  assets.frog.src = 'assets/Frog.png';
+  assets.mouse.src = 'assets/Mouse.png';
 
   let animFrame = 0;
 
@@ -144,21 +144,6 @@ function getSegmentAssetAndAngle(snake, index, direction) {
 
         return { img, angle };
       }
-    }
-  }
-
-  function ensureSnakeLength(targetLength = 7) {
-    if (!game.snake || game.snake.length >= targetLength) return;
-    while (game.snake.length < targetLength) {
-      const tail = game.snake[game.snake.length - 1];
-      const beforeTail = game.snake[game.snake.length - 2] || tail;
-      const dx = tail.x - beforeTail.x;
-      const dy = tail.y - beforeTail.y;
-      
-      const newX = tail.x + (dx !== 0 ? Math.sign(dx) : 1);
-      const newY = tail.y + (dy !== 0 ? Math.sign(dy) : 0);
-      
-      game.snake.push({ x: newX, y: newY });
     }
   }
 
@@ -382,11 +367,6 @@ function getSegmentAssetAndAngle(snake, index, direction) {
     if (!hasEntered) return;
     run ??= newRun();
     game.start();
-
-    if (mode === 'hunt') {
-      ensureSnakeLength(7);
-    }
-
     runClock();
   }
 
@@ -406,13 +386,7 @@ function getSegmentAssetAndAngle(snake, index, direction) {
   elements['overlay-action'].addEventListener('click', () => {
     if (game.status === 'ready') startReady();
     else if (game.status === 'paused') togglePause();
-    else if (game.status === 'levelcomplete') { 
-      game.nextLevel(); 
-      if (mode === 'hunt') {
-        ensureSnakeLength(7);
-      }
-      render(); 
-    }
+    else if (game.status === 'levelcomplete') { game.nextLevel(); render(); }
     else restart();
   });
 
@@ -508,7 +482,7 @@ function getSegmentAssetAndAngle(snake, index, direction) {
       stopClock();
       mode = document.querySelector('input[name="mode"]:checked').value;
       const huntRules = session.rules?.hunt?.levels?.length ? session.rules.hunt : globalThis.HuntRules;
-      game = mode === 'hunt' ? new HuntGame({ rules: huntRules, initialLength: 7 }) : new ClassicGame();
+      game = mode === 'hunt' ? new HuntGame({ rules: huntRules }) : new ClassicGame();
       run = null; hasEntered = true; lastUiState = ''; animFrame = 0;
       elements['player-display'].textContent = session.player.user?.username ?? 'Khách';
       elements['player-policy'].textContent = asGuest ? 'Khách không được lưu điểm.' : 'Có thể ghi danh khi điểm đủ cao.';

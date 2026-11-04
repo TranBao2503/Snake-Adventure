@@ -7,8 +7,13 @@
   const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
   class HuntGame {
-    constructor({ rules = globalThis.HuntRules, size = 24, random = Math.random, stepMs = 125 } = {}) {
+    constructor({ rules = globalThis.HuntRules, size = 24, random = Math.random, stepMs = 125,
+      initialLength = rules?.initialSnakeLength ?? 3 } = {}) {
       if (!rules?.levels?.length) throw new Error('The Hunt requires at least one configured stage.');
+      if (!Number.isSafeInteger(initialLength) || initialLength < 3 || initialLength > size - 2) {
+        throw new Error('Initial snake length must fit inside the board and contain at least three cells.');
+      }
+      this.initialLength = initialLength;
       this.rules = structuredClone(rules);
       this.catalog = new Map(this.rules.preyCatalog.map((prey) => [prey.id, prey]));
       this.spawning = { minPerWave: 1, maxPerWave: 2, ...this.rules.preySpawning };
@@ -41,6 +46,9 @@
 
     prepareLevel() {
       this.movement.reset();
+      const head = { ...this.movement.snake[0], x: Math.max(this.movement.snake[0].x, this.initialLength) };
+      // Build the complete body before spawning prey so both use the same occupied cells.
+      this.movement.snake = Array.from({ length: this.initialLength }, (_, index) => ({ x: head.x - index, y: head.y }));
       this.movement.food = null;
       this.status = 'ready';
       this.phase = 'hunting';
