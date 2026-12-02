@@ -1,6 +1,6 @@
 # Repository adapter contract
 
-This document specifies backend interfaces only. It does not define or create a database, tables, SQL, or migrations.
+This document defines the adapter interfaces. The MySQL implementation lives in src/repositories/mysql.js and its table definitions in database/schema.sql.
 
 `createApp({ repositories })` expects three adapters: `users`, `sessions`, and `scores`. All methods return promises. Returned objects must be detached copies so services cannot mutate stored state.
 
@@ -16,9 +16,11 @@ User shape:
 { id, username, passwordHash, createdAt }
 ```
 
-`id` is an opaque UUID string. `createdAt` is an ISO 8601 UTC string. `passwordHash` is explicitly `null` for the current name-only player flow. Legacy password accounts use the format produced by `core/passwords.js`; preserve that string exactly. Only name-only profiles can be reopened by name without a password. Services expose only public user fields.
+`id` is an opaque UUID string. `createdAt` is an ISO 8601 UTC string. New accounts always have a non-null password hash produced by `core/passwords.js`. Preserve the encoded parameters, salt and hash exactly; never store or expose a plaintext password.
 
-Name-only usernames are normalized to Unicode NFC, trimmed, and have repeated ASCII spaces collapsed before reaching the repository. Their display spelling is preserved; lookup and uniqueness remain case insensitive. Concurrent selections of the same name must produce one user identity. Guest play does not create a user or a session: it revokes the previous session and clears its cookie.
+New usernames contain 3 to 30 ASCII letters, digits or underscores. Preserve their display spelling and enforce case-insensitive uniqueness atomically. Legacy name-only rows may retain a null password hash for historical data, but authentication must reject their sessions. Never let a new registrant claim a legacy profile by assigning it a password.
+
+Guest play creates neither a user nor a session. It revokes the previous session and clears its cookie.
 
 ## Sessions
 
@@ -79,10 +81,6 @@ The score service reads the first 10 leaderboard entries after a successful save
 
 ## Integration point
 
-The current `server.js` uses the default in-memory factory. The database owner can replace it by supplying compatible adapters:
+`openStorage()` reads `STORAGE_DRIVER` (default `mysql`), creates the adapters and checks database/schema readiness. Both server entry points use it and load `backend/.env`. They fail on a missing MySQL connection or schema rather than silently using memory.
 
-```javascript
-const app = createApp({ repositories: yourRepositoryAdapters });
-```
-
-When a persistent adapter is connected, update the health response to describe the actual storage and its readiness. The current endpoint deliberately reports `storage: 'memory'` and `databaseConnected: false`.
+Inject `repositories` and `storage` into `createApp`. Tests may explicitly use in-memory adapters. A MySQL health response reports `storage: 'mysql'` and `databaseConnected: true` only when the database answers the health query. Run `pnpm db:init` to create missing tables without deleting existing data.

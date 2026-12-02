@@ -138,11 +138,19 @@ test('Hunt keeps its per-level breakdown and survives an app restart', options, 
   const restarted = await harness(t, {
     rules: configuredRules(), repositories: createMysqlRepositories(pool), storage: { name: 'mysql', check: () => pingMysql(pool) },
   });
-  const history = (await restarted.request('/me/scores?mode=hunt', { cookie })).body.data.items;
+  const relogin = await restarted.request('/auth/login', {
+    method: 'POST', body: { username: 'player_one', password: 'snake-test-pass' },
+  });
+  assert.equal(relogin.status, 200, 'password accounts must survive a server restart');
+  const renewedCookie = relogin.headers.get('set-cookie').split(';')[0];
+  const history = (await restarted.request('/me/scores?mode=hunt', { cookie: renewedCookie })).body.data.items;
   assert.equal(history.length, 1);
   assert.deepEqual(history[0].levelResults, saved.body.data.run.levelResults);
   assert.equal('foodEaten' in history[0], false);
   assert.equal((await restarted.request('/leaderboard?mode=hunt')).body.data.items[0].score, 405);
+  const guest = await restarted.request('/auth/guest', { method: 'POST', body: {}, cookie: renewedCookie });
+  assert.equal(guest.status, 200);
+  assert.equal((await restarted.request('/scores', { method: 'POST', body, cookie: renewedCookie })).status, 401);
 });
 
 test('a failed record update leaves no partial run behind', options, async (t) => {

@@ -71,7 +71,11 @@ canvas { display: block; width: 100%; height: 100%; border-radius: 4px; touch-ac
 .gate-description { color: #b8c6b8; font-size: 14px; line-height: 1.7; margin: 0 0 22px; }
 .player-gate form { display: grid; gap: 10px; }
 .player-gate label, .mode-picker legend { font-size: 13px; color: #d8e4d3; }
-.player-gate input[type="text"] { width: 100%; min-width: 0; font: inherit; border: 1px solid #53684d; border-radius: 5px; padding: 13px; color: #e9eee7; background: #101b14; }
+.player-gate input[type="text"], .player-gate input[type="password"] { width: 100%; min-width: 0; font: inherit; border: 1px solid #53684d; border-radius: 5px; padding: 13px; color: #e9eee7; background: #101b14; }
+.auth-switch { display: flex; gap: 10px; margin-bottom: 18px; }
+.auth-switch button { flex: 1; }
+.auth-switch [aria-pressed="true"] { border-color: var(--green); color: var(--green); }
+.continue-play { width: 100%; margin-bottom: 18px; }
 .player-gate input:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
 .player-gate small { color: var(--muted); font-size: 11px; line-height: 1.6; }
 .player-gate .primary { margin-top: 6px; }

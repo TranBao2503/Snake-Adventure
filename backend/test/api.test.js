@@ -50,16 +50,16 @@ test('login uses an HttpOnly cookie and rotates the existing session', async (t)
   assert.equal((await api.request('/auth/me', { cookie: rotated })).status, 200);
 });
 
-test('duplicate usernames are case insensitive and password confirmation is required', async (t) => {
+test('duplicate usernames are case insensitive and optional legacy confirmation must match', async (t) => {
   const api = await harness(t);
   await signIn(api);
   const duplicate = await api.request('/auth/register', {
-    method: 'POST', body: { username: 'PLAYER_ONE', password: 'other-password', confirmPassword: 'other-password' },
+    method: 'POST', body: { username: 'PLAYER_ONE', password: 'another-snake-password', confirmPassword: 'another-snake-password' },
   });
   assert.equal(duplicate.status, 409);
   assert.equal(duplicate.body.error.code, 'USERNAME_TAKEN');
   const mismatch = await api.request('/auth/register', {
-    method: 'POST', body: { username: 'Second_Player', password: 'other-password', confirmPassword: 'different' },
+    method: 'POST', body: { username: 'Second_Player', password: 'another-snake-password', confirmPassword: 'different' },
   });
   assert.equal(mismatch.status, 400);
   assert.equal(mismatch.body.error.details[0].field, 'confirmPassword');

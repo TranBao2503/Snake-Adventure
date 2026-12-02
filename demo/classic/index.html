@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Snake Adventure: chọn tên hoặc chơi khách, thử Classic và The Hunt.">
+    <meta name="description" content="Snake Adventure: đăng nhập để lưu điểm hoặc chơi khách, thử Classic và The Hunt.">
     <title>Snake Adventure — Classic & The Hunt</title>
     <link rel="stylesheet" href="./style.css">
     <script src="./engine.js" defer></script>
@@ -19,26 +19,35 @@
         <div>
           <p class="eyebrow"><span class="status-dot"></span> SNAKE ADVENTURE / DEMO</p>
           <h1><span id="mode-title">Snake Adventure</span><span class="title-dot">.</span></h1>
-          <p class="subtitle" id="mode-description">Chọn tên của bạn và bắt đầu một cuộc săn.</p>
+          <p class="subtitle" id="mode-description">Đăng nhập hoặc chơi khách và bắt đầu một cuộc săn.</p>
         </div>
         <span class="mode-tag" id="mode-tag">CLASSIC / THE HUNT</span>
       </header>
 
       <section class="player-gate" id="player-gate" aria-labelledby="player-title">
         <p class="eyebrow">CHÀO MỪNG VÀO SÂN</p>
-        <h2 id="player-title">Bạn muốn chơi với tên nào?</h2>
-        <p class="gate-description">Chọn tên để ghi danh khi điểm đủ cao, hoặc thử sức bằng tài khoản khách.</p>
+        <h2 id="player-title">Đăng nhập</h2>
+        <p class="gate-description">Dùng tài khoản để lưu thành tích và ghi danh bảng điểm, hoặc chơi khách để thử sức.</p>
         <fieldset class="mode-picker">
           <legend>Chế độ chơi</legend>
           <label><input type="radio" name="mode" value="classic" checked><span>Classic<small>Ăn mồi để dài thêm</small></span></label>
           <label><input type="radio" name="mode" value="hunt"><span>The Hunt<small>Săn hết mồi, tìm cổng ra</small></span></label>
         </fieldset>
+        <button class="secondary continue-play" id="continue-play" type="button" hidden>Tiếp tục với tài khoản hiện tại</button>
+        <div class="auth-switch" aria-label="Chọn đăng nhập hoặc đăng ký">
+          <button class="secondary" id="auth-login" type="button" aria-pressed="true">Đăng nhập</button>
+          <button class="secondary" id="auth-register" type="button" aria-pressed="false">Tạo tài khoản</button>
+        </div>
         <form id="player-form">
-          <label for="player-name">Tên người chơi</label>
-          <input id="player-name" name="username" type="text" autocomplete="nickname" minlength="2" maxlength="30"
-            required placeholder="Ví dụ: Bảo Snake" aria-describedby="name-hint player-message">
-          <small id="name-hint">2–30 ký tự, hỗ trợ tiếng Việt. Không cần mật khẩu.</small>
-          <button class="primary" id="named-play" type="submit">Chơi với tên này <span aria-hidden="true">→</span></button>
+          <label for="player-name">Tên đăng nhập</label>
+          <input id="player-name" name="username" type="text" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9_]{3,30}"
+            required placeholder="Ví dụ: Bao_Snake" aria-describedby="name-hint player-message" autocapitalize="none" spellcheck="false">
+          <small id="name-hint">3–30 ký tự: chữ A–Z, a–z, số hoặc dấu gạch dưới (_).</small>
+          <label for="player-password">Mật khẩu</label>
+          <input id="player-password" name="password" type="password" autocomplete="current-password" minlength="1" maxlength="128"
+            required aria-describedby="password-hint player-message">
+          <small id="password-hint">Nhập mật khẩu của tài khoản.</small>
+          <button class="primary" id="named-play" type="submit">Đăng nhập và chơi →</button>
         </form>
         <div class="guest-option">
           <button class="secondary" id="guest-play" type="button">Chơi với tư cách khách</button>
@@ -74,7 +83,7 @@
             <p class="section-label">NGƯỜI CHƠI</p>
             <strong id="player-display">Khách</strong>
             <p id="player-policy">Điểm của khách không được lưu.</p>
-            <button class="text-button" id="change-player" type="button">Đổi tên / chế độ</button>
+            <button class="text-button" id="change-player" type="button">Tài khoản / chế độ</button>
           </section>
           <section class="stats" aria-label="Thông tin lượt chơi">
             <p class="section-label">LƯỢT CHƠI HIỆN TẠI</p>

@@ -11,7 +11,7 @@
     }
 
     async request(path, { body } = {}) {
-      if (this.localFile) throw Object.assign(new Error('Open the demo server to use named play.'), { code: 'SERVER_REQUIRED' });
+      if (this.localFile) throw Object.assign(new Error('Open the demo server to sign in.'), { code: 'SERVER_REQUIRED' });
       try {
         const response = await this.fetch(`/api/v1${path}`, {
           method: body === undefined ? 'GET' : 'POST', credentials: 'include',
@@ -34,17 +34,19 @@
       const revision = this.revision;
       try {
         const result = await this.request('/auth/me');
-        if (this.revision === revision) this.player = { kind: 'named', user: result.user };
+        if (this.revision === revision) this.player = { kind: 'account', user: result.user };
       } catch (error) {
         if (error.code !== 'UNAUTHENTICATED') throw error;
+        if (this.revision === revision) this.player = null;
       }
       return this.player;
     }
 
-    async selectName(username) {
+    async signIn(username, password, action = 'login') {
       const revision = ++this.revision;
-      const result = await this.request('/auth/player', { body: { username } });
-      if (revision === this.revision) this.player = { kind: 'named', user: result.user };
+      if (!['login', 'register'].includes(action)) throw new Error('Unsupported authentication action.');
+      const result = await this.request(`/auth/${action}`, { body: { username, password } });
+      if (revision === this.revision) this.player = { kind: 'account', user: result.user };
       return this.player;
     }
 
@@ -68,7 +70,7 @@
 
     async saveRun(run) {
       // Check the captured identity before making any request, including configuration reads.
-      if (this.player?.kind !== 'named') return { saved: false, reason: 'guest' };
+      if (this.player?.kind !== 'account') return { saved: false, reason: 'guest' };
       if (this.player.user.id !== run.playerId) return { saved: false, reason: 'player_changed' };
       if (!run.rulesVersion || !this.rules?.scoringConfigured?.[run.mode]) {
         return { saved: false, reason: 'scoring_not_configured' };

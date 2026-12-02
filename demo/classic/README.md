@@ -1,27 +1,27 @@
 # Snake Adventure — Classic & The Hunt demo
 
-Demo trong repository, có màn chọn tên/chơi khách và hai chế độ Classic/The Hunt. Giữ các sprite rắn và dùng ảnh chuột/ếch từ nhánh FE trong `assets/`; bản đồ và nhân vật được vẽ bằng Canvas. Không có database hoặc migration.
+Demo có đăng ký/đăng nhập bằng tên và mật khẩu, hoặc chơi khách. Giữ nguyên sprite và gameplay Classic/The Hunt.
 
 ## Mở demo
 
-Mở `index.html` trực tiếp bằng trình duyệt để chơi **khách** ở cả hai chế độ, không cần backend. Nếu muốn nhập tên và dùng API, chạy qua server dưới đây.
+1. Tại `backend`, chạy `pnpm install --frozen-lockfile`, sao chép `.env.example` thành `.env` và điền thông tin MySQL 8.0.19+.
+2. Chạy `pnpm db:init`, sau đó `pnpm db:check`.
+3. Chạy `pnpm demo` tại `backend`, hoặc `node demo/classic/server.mjs` tại thư mục gốc.
+4. Mở `http://127.0.0.1:4173`. Dừng bằng Ctrl+C; dùng `DEMO_PORT` để đổi cổng.
 
-Sau khi cài dependency của `backend` (`cd backend` rồi `pnpm install --frozen-lockfile` hoặc `npm install`), chạy từ thư mục gốc dự án:
+Demo đọc `backend/.env` và dùng cùng adapter MySQL với API độc lập. Tài khoản/điểm không mất sau restart khi dùng MySQL. Cookie demo là `snake_demo_session`, khác cookie `snake_session` của API độc lập. Demo phục vụ cả giao diện lẫn API, không cần thêm cổng 3000.
 
-```powershell
-node demo/classic/server.mjs
-```
+Chỉ thử tạm không cần MySQL: đặt `$env:STORAGE_DRIVER='memory'` rồi chạy demo; dữ liệu RAM mất sau restart. Mở `index.html` trực tiếp vẫn chơi khách được mà không gọi API.
 
-Truy cập `http://127.0.0.1:4173`. Dừng server bằng Ctrl+C. Đổi cổng bằng biến `DEMO_PORT` nếu 4173 đang được sử dụng. Server này phục vụ cả giao diện và `/api/v1`, không cần mở thêm backend ở cổng 3000. API demo có dữ liệu bộ nhớ riêng, mất khi restart. Cookie demo là `snake_demo_session`, tách khỏi cookie `snake_session` của backend độc lập.
+## Tài khoản và chế độ
 
-## Chọn người chơi và chế độ
-
-- Chọn Classic hoặc The Hunt trước khi vào sân.
-- Nhập tên và bấm **Chơi với tên này**: gọi `/api/v1/auth/player`, không cần mật khẩu.
-- **Chơi với tư cách khách**: thu hồi phiên cũ khi có kết nối, không gửi request lưu điểm. Khi mở trực tiếp file, khách vẫn chơi được mà không gọi API.
-- **Đổi tên / chế độ** tạm dừng lượt hiện tại. Có thể quay lại, hoặc chọn lại để bắt đầu lượt mới.
-- Tên là bí danh công khai: nhập lại cùng tên dùng cùng hồ sơ; không xác minh danh tính.
-- Kết thúc lượt với tên sẽ kiểm tra quyền lưu và cấu hình điểm. Nếu đã cấu hình, gửi kết quả lên API và hiển thị điều kiện vào Top 10. Khách không được lưu điểm.
+- Chọn **Đăng nhập** hoặc **Tạo tài khoản**. Chỉ có tên đăng nhập và mật khẩu; tạo xong đăng nhập ngay.
+- Tên dài 3–30 ký tự A–Z, a–z, số hoặc `_`. Mật khẩu mới dài 15–128 ký tự, hỗ trợ Unicode và dấu cách.
+- Phiên còn hạn sau khi tải lại trang sẽ có nút **Chơi với tài khoản ...**; không cần nhập lại mật khẩu.
+- **Chơi với tư cách khách** thu hồi phiên cũ khi có kết nối và không gửi request lưu điểm.
+- Chọn Classic/The Hunt trước khi vào sân. **Tài khoản / chế độ** tạm dừng game; đổi tài khoản hoặc chế độ sẽ bắt đầu lượt mới, không chuyển điểm của lượt cũ.
+- Mật khẩu chỉ dùng trong request JSON và được xóa khỏi ô nhập sau khi gửi, không lưu vào localStorage.
+- API `/auth/player` chỉ nhập tên đã ngừng. Hồ sơ tên cũ không tự trở thành tài khoản có mật khẩu; chọn tên mới để đăng ký.
 
 ## Luật Classic
 
@@ -46,14 +46,14 @@ Rắn Hunt luôn dài 7 đốt theo cấu hình `initialSnakeLength`, kể cả 
 
 - `engine.js`: logic Classic thuần JavaScript, không phụ thuộc DOM. Namespace `ClassicSnake` có `ClassicGame` và `DIRECTIONS`.
 - `game.js`: vòng lặp thời gian, Canvas, bàn phím và cập nhật giao diện.
-- `player-session.js`: API chọn tên/khách, khôi phục phiên, bảng xếp hạng và kiểm tra quyền lưu kết quả.
+- `player-session.js`: API đăng ký/đăng nhập/khách, khôi phục phiên, bảng xếp hạng và kiểm tra quyền lưu kết quả.
 - `style.css`: giao diện đơn giản của demo.
 - `server.mjs`: server demo tích hợp Backend API cùng origin; chỉ phục vụ các file demo cho phép và sprite hiện có.
 - `engine.test.mjs`: kiểm thử luật bàn chơi và rắn.
 
 Tường được xác định bằng `ClassicGame.isWall({ x, y })`: các ô có x/y bằng 0 hoặc 23 là tường. Renderer và va chạm dùng cùng quy tắc, tránh vẽ một bản đồ nhưng tính va chạm trên bản đồ khác.
 
-Hunt đã có hệ số thật: chuột 100 điểm, ếch 150 điểm. Điểm mồi màn 1 là 2.000, màn 2 là 2.750; mỗi màn cộng thêm tối đa 1.000 điểm thời gian. Người chơi có tên được lưu điểm Hunt vào dữ liệu RAM của API, khách không được lưu. Classic vẫn chưa có hệ số và chặn lưu bằng `SCORING_NOT_CONFIGURED`.
+Hunt đã có hệ số thật: chuột 100 điểm, ếch 150 điểm. Điểm mồi màn 1 là 2.000, màn 2 là 2.750; mỗi màn cộng thêm tối đa 1.000 điểm thời gian. Tài khoản đã đăng nhập được lưu điểm Hunt vào MySQL, khách không được lưu. Khi chủ động chọn chế độ memory, dữ liệu chỉ tồn tại trong RAM. Classic vẫn chưa có hệ số và chặn lưu bằng `SCORING_NOT_CONFIGURED`.
 
 Kiểm thử từ thư mục gốc:
 

@@ -1,18 +1,19 @@
 # Snake Adventure — Backend
 
-Backend Node.js + Express cho Snake Adventure. Phần `backend` gồm API, nghiệp vụ và tài liệu tích hợp, không có SQL, schema, migration hay kết nối database. Demo trong `demo/classic` có màn chọn tên/khách và hai chế độ Classic/The Hunt theo phạm vi giao diện đã được cho phép; phần frontend chính do FE phụ trách.
+Backend Node.js + Express cho Snake Adventure, đăng ký/đăng nhập bằng tên và mật khẩu, lưu tài khoản và thành tích vào MySQL. Demo trong `demo/classic` tích hợp cùng API và kho lưu trữ với backend, có hai chế độ Classic/The Hunt và lựa chọn chơi khách.
 
 ## Demo Classic / The Hunt và chọn người chơi
 
-Mở `demo/classic/index.html` bằng trình duyệt để chơi khách. Để nhập tên và dùng API, sau khi cài dependency của backend, chạy `node demo/classic/server.mjs` từ thư mục gốc rồi truy cập `http://127.0.0.1:4173`. Server demo phục vụ cả giao diện lẫn API, không cần chạy thêm cổng 3000; dùng bộ nhớ và cookie riêng. Xem [hướng dẫn demo dành cho FE](demo/classic/README.md).
+Mở `demo/classic/index.html` bằng trình duyệt để chơi khách. Để đăng nhập và lưu điểm, cấu hình MySQL theo hướng dẫn bên dưới, chạy `node demo/classic/server.mjs` từ thư mục gốc rồi truy cập `http://127.0.0.1:4173`. Server demo phục vụ cả giao diện lẫn API, không cần chạy thêm cổng 3000. Xem [hướng dẫn demo dành cho FE](demo/classic/README.md).
 
 Classic có tường bao, tăng trưởng, va chạm và chơi lại. [The Hunt](demo/hunt/README.md) hiện có 2 màn đã cấu hình: tổng 20 chuột; sau đó tổng 5 chuột + 15 ếch. Mồi xuất hiện từng đợt ngẫu nhiên 1–2 con, ăn hết đợt mới sinh thêm cho đủ chỉ tiêu màn. Rắn Hunt giữ nguyên chiều dài 7 đốt theo bản FE, được engine khởi tạo trước khi sinh mồi; bắt đủ mồi mới mở cổng, vào cổng mới qua màn. Mỗi màn có 1.000 điểm thời gian, giữ nguyên trong 60 giây đầu, rồi trừ 10 điểm/giây đến 0. Chuột 100 điểm, ếch 150 điểm. Người chơi có tên đã lưu được điểm Hunt qua API; khách không được lưu.
 
 ## Trạng thái hiện tại
 
-- Luồng người chơi hiện tại: **chỉ nhập tên, không mật khẩu**, hoặc chọn **chơi khách**. API tên người chơi tạo/khôi phục hồ sơ và đặt cookie phiên; API chơi khách thu hồi phiên cũ và không cấp quyền lưu điểm.
-- Đã có thông tin phiên, cấu hình game, lưu thành tích, kỷ lục cá nhân, lịch sử và bảng xếp hạng. API tài khoản có mật khẩu cũ vẫn giữ để tương thích; tên đó không thể bị truy cập qua API chỉ nhập tên.
-- Repository hiện tại dùng `Map` trong bộ nhớ của tiến trình để FE có thể thử API. **Khởi động lại server sẽ mất tài khoản, phiên đăng nhập và thành tích.** Không có file dữ liệu được ghi ra đĩa.
+- Đăng ký chỉ cần **username và password**, không cần email hay xác nhận mật khẩu. Tạo tài khoản thành công sẽ đăng nhập ngay bằng cookie `HttpOnly`. Có thể đăng nhập lại để xem lịch sử/kỷ lục và lưu điểm vào tài khoản.
+- Khách được chơi và đọc bảng xếp hạng nhưng không được lưu điểm. API lấy chủ sở hữu điểm từ phiên đăng nhập, không tin `userId` do client gửi.
+- Server mặc định chọn MySQL, dùng `backend/.env` cả khi mở demo. Tài khoản, phiên và thành tích tồn tại sau khi khởi động lại khi dùng MySQL. Nếu kết nối hoặc schema sai, server dừng với thông báo cụ thể, không tự chuyển sang RAM. `STORAGE_DRIVER=memory` chỉ dành cho thử nghiệm tạm, mất dữ liệu khi restart.
+- API chỉ nhập tên cũ `/auth/player` đã ngừng, trả `410 PASSWORD_REQUIRED`. Hồ sơ cũ có `password_hash = NULL` và phiên của chúng không được đăng nhập/lưu điểm. Dữ liệu được giữ nguyên, không tự nhận quyền sở hữu bằng cách đặt mật khẩu mới cho một bí danh công khai.
 - Luật Hunt trong `shared/hunt-rules.js` được backend và trình duyệt dùng chung. Chuột đi 1 ô mỗi 1.250 ms; ếch nhảy đúng 2 ô mỗi 3.000 ms. Mồi đi ngẫu nhiên khi ở xa rắn, ưu tiên né khi đầu rắn trong phạm vi 5 ô Manhattan và ưu tiên quay vào trong khi sát biên mà rắn ở xa. Mọi đường đi đều tránh tường, thân rắn và mồi khác; chỉ đứng chờ khi không có bước hợp lệ.
 - Hunt đã bật lưu điểm; điểm thời gian không âm, hết điểm không gây thua. Classic vẫn giữ `pointsPerFood: null` và trả `409 SCORING_NOT_CONFIGURED` khi lưu. Lịch sử và bảng xếp hạng ban đầu rỗng.
 - Các hệ số trong `backend/test/helpers.js` chỉ là fixture kiểm thử, **không phải thông số của game**.
@@ -25,6 +26,9 @@ Yêu cầu Node.js 24 trở lên. Chạy lệnh tại thư mục `backend`:
 cd backend
 pnpm install --frozen-lockfile
 Copy-Item .env.example .env
+# Set DB_HOST, DB_PORT, DB_USER, DB_PASSWORD and DB_NAME in .env.
+pnpm db:init
+pnpm db:check
 pnpm dev
 ```
 
@@ -44,13 +48,15 @@ API mặc định: `http://127.0.0.1:3000/api/v1`. Server không phục vụ tra
 Invoke-RestMethod http://127.0.0.1:3000/api/v1/health
 ```
 
-Máy hiện tại có Node.js nhưng chưa có lệnh npm trong PATH. Dependency đã được cài bằng pnpm đi kèm runtime. Nếu cần dùng đúng pnpm này trên máy hiện tại:
+### MySQL và lưu điểm thật
 
-```powershell
-node 'C:\Users\Admin\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\node_modules\pnpm\bin\pnpm.mjs' install --frozen-lockfile
-```
+Yêu cầu **MySQL 8.0.19+** đang chạy. `pnpm db:init` tạo database theo `DB_NAME` và các bảng còn thiếu từ [schema.sql](backend/database/schema.sql); không DROP bảng, xóa điểm hay sửa cấu trúc bảng đã có. Tài khoản MySQL dùng để khởi tạo cần quyền tạo database/bảng. Nếu dùng schema riêng đã có, đối chiếu cấu trúc trước khi chạy; script này không thay thế migration cho schema khác.
 
-`pnpm-workspace.yaml` cấu hình sao chép dependency để dùng được trên ổ exFAT, vốn không hỗ trợ symlink.
+Sau khi cấu hình, `pnpm demo` tại `backend` hoặc `node demo/classic/server.mjs` tại thư mục gốc mở game với MySQL. `/api/v1/health` phải trả `storage: "mysql"`, `databaseConnected: true`. Lưu lượt hợp lệ sẽ ghi `score_runs`, chi tiết màn Hunt vào `run_level_results` và cập nhật `personal_records` trong cùng transaction. Chỉ kỷ lục đủ cao mới xuất hiện trong Top 10, nhưng các lượt hợp lệ vẫn được lưu lịch sử.
+
+Để thử giao diện không cần MySQL, đặt `$env:STORAGE_DRIVER='memory'` rồi chạy demo. Đây là chế độ RAM tạm thời, không phải lưu database. Xóa biến môi trường này trước khi quay lại MySQL. Mở `index.html` trực tiếp chỉ hỗ trợ chơi khách.
+
+`pnpm-workspace.yaml` cấu hình sao chép dependency để dùng được trên ổ exFAT không hỗ trợ symlink.
 
 ## Cấu hình môi trường
 
@@ -59,6 +65,10 @@ Sao chép `backend/.env.example` thành `backend/.env`. Không đưa `.env` vào
 | Biến | Mặc định | Ý nghĩa |
 | --- | --- | --- |
 | `HOST` | `127.0.0.1` | Địa chỉ lắng nghe |
+| `STORAGE_DRIVER` | `mysql` | `mysql` để lưu bền vững; `memory` chỉ để thử tạm |
+| `DB_HOST`, `DB_PORT` | `127.0.0.1`, `3306` | Máy chủ và cổng MySQL |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Theo `.env` | Thông tin database; `DB_NAME` bắt buộc khi dùng MySQL |
+| `DB_POOL_SIZE` | `10` | Số kết nối tối đa trong pool |
 | `PORT` | `3000` | Cổng API |
 | `ALLOWED_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Origin FE được phép, phân cách bằng dấu phẩy, không có path hoặc dấu `/` cuối |
 | `SESSION_TTL_SECONDS` | `604800` | Thời hạn phiên, mặc định 7 ngày |
@@ -94,13 +104,16 @@ backend/
     modules/
       auth/service.js          # Account and session business logic
       scores/service.js        # Score calculation, records, history, ranking
-    repositories/memory.js     # Temporary repository adapters
+    repositories/memory.js     # Temporary repository adapters for tests
+    repositories/mysql.js      # Persistent accounts, sessions, scores and transactions
+    repositories/storage.js    # Shared storage selection and readiness checks
+  database/schema.sql          # MySQL tables, indexes and foreign keys
   scripts/check.js             # JavaScript syntax checks
   test/                        # HTTP and business-rule tests
   docs/repositories.md         # Adapter contract for the database owner
 ```
 
-Luồng backend: **HTTP route → kiểm tra đầu vào/xác thực → service → repository → phản hồi JSON**. Service không phụ thuộc database cụ thể. Người phụ trách database có thể viết adapter theo [repository contract](backend/docs/repositories.md) rồi truyền vào `createApp({ repositories })`.
+Luồng backend: **HTTP route → kiểm tra đầu vào/xác thực → service → repository → MySQL → phản hồi JSON**. Service không phụ thuộc database cụ thể; adapter MySQL tuân theo [repository contract](backend/docs/repositories.md). Factory `createApp({ repositories })` vẫn cho phép kiểm thử bằng bộ nhớ.
 
 Frontend tự xử lý di chuyển, va chạm, AI con mồi, tạm dừng và cổng. Backend không điều khiển rắn và không nhận request mỗi tick.
 
@@ -115,7 +128,7 @@ Frontend tự xử lý di chuyển, va chạm, AI con mồi, tạm dừng và c�
 - Chế độ gửi qua API là `classic` hoặc `hunt`; tên hiển thị có thể là “The Hunt”.
 - User ID luôn lấy từ phiên đăng nhập; FE không gửi `userId` để lưu điểm.
 - Gửi `credentials: 'include'` trong fetch. Backend đặt cookie `snake_session` có `HttpOnly`; FE không đọc token bằng JavaScript và không cần lưu token vào localStorage.
-- Luồng mới dùng `POST /auth/player` với duy nhất `username`, không cần đăng ký hoặc gửi mật khẩu. Khi chọn khách, gọi `POST /auth/guest` với `{}` kể cả trước đó chưa đăng nhập.
+- Dùng `POST /auth/register` hoặc `POST /auth/login` với `{ username, password }`. Khi chọn khách, gọi `POST /auth/guest` với `{}` kể cả trước đó chưa đăng nhập.
 - Khách được chơi và đọc bảng xếp hạng. Khách không được gọi API lưu điểm, đọc kỷ lục hoặc lịch sử cá nhân; server trả 401 cho các thao tác đó.
 
 Ví dụ gọi từ FE, chỉ là đoạn hướng dẫn tích hợp:
@@ -141,9 +154,9 @@ async function callApi(path, { method = 'GET', body } = {}) {
   return payload.data;
 }
 
-const namedPlayer = await callApi('/auth/player', {
+const account = await callApi('/auth/register', {
   method: 'POST',
-  body: { username: 'Bảo Snake' },
+  body: { username: 'Bao_Snake', password: 'a long snake passphrase' },
 });
 const session = await callApi('/auth/me');
 const guest = await callApi('/auth/guest', { method: 'POST', body: {} });
@@ -157,9 +170,9 @@ Các đường dẫn dưới đây nằm sau `/api/v1`:
 | --- | --- | --- | --- |
 | GET | `/health` | Không | 200, trạng thái server và loại lưu trữ |
 | GET | `/game-config` | Không | 200, luật và trạng thái cấu hình điểm |
-| POST | `/auth/player` | Không | 200, chọn tên không mật khẩu, tạo phiên được lưu điểm |
+| POST | `/auth/player` | Không | Đã ngừng: 410 `PASSWORD_REQUIRED` |
 | POST | `/auth/guest` | Không | 200, chuyển sang khách và thu hồi phiên cũ |
-| POST | `/auth/register` | Không | 201, tài khoản mới |
+| POST | `/auth/register` | Không | 201, tài khoản mới, đăng nhập ngay và Set-Cookie |
 | POST | `/auth/login` | Không | 200, thông tin tài khoản, hạn phiên và Set-Cookie |
 | GET | `/auth/me` | Có | 200, tài khoản và hạn phiên |
 | POST | `/auth/logout` | Có | 200, xóa phiên và cookie |
@@ -168,59 +181,37 @@ Các đường dẫn dưới đây nằm sau `/api/v1`:
 | GET | `/me/scores` | Có | 200, lịch sử phân trang |
 | GET | `/leaderboard` | Không | 200, bảng xếp hạng theo chế độ |
 
-### Chọn tên hoặc chơi khách — luồng hiện tại
+### Đăng ký, đăng nhập và chơi khách
 
-**Chơi với tên:** gọi `POST /auth/player`, body:
+Đăng ký: `POST /auth/register`. Đăng nhập: `POST /auth/login`. Cả hai chỉ cần:
 
 ```json
-{ "username": "Bảo Snake" }
+{ "username": "Bao_Snake", "password": "a long snake passphrase" }
 ```
 
-Backend tạo hồ sơ khi tên chưa tồn tại, hoặc dùng lại hồ sơ không mật khẩu khi tên đã có. Tên được chuẩn hóa Unicode NFC, bỏ khoảng trắng hai đầu và gộp nhiều dấu cách liên tiếp; không phân biệt hoa/thường khi tìm hồ sơ. Cho phép 2–30 ký tự gồm chữ (có dấu tiếng Việt), số, dấu cách, `_`, `.` hoặc `-`; ký tự đầu phải là chữ hoặc số.
+- Username dài 3–30 ký tự, gồm chữ ASCII, số hoặc `_`, bỏ khoảng trắng hai đầu và không phân biệt hoa/thường khi tìm hoặc kiểm tra trùng tên.
+- Mật khẩu tài khoản mới dài **15–128 ký tự**, hỗ trợ Unicode và dấu cách, không tự trim hoặc yêu cầu tổ hợp hoa/thường/số. Khi đăng nhập vẫn chấp nhận mật khẩu tài khoản cũ ngắn hơn để giữ tương thích.
+- Không cần email hoặc `confirmPassword`. Client cũ gửi `confirmPassword` vẫn được chấp nhận nếu trùng mật khẩu.
+- Mật khẩu được băm bằng scrypt với salt ngẫu nhiên, N=65536, r=8, p=2. Hash lưu cả tham số; hash cũ vẫn xác minh được. API không trả hash hay mật khẩu.
+- Mặc định tối đa 20 yêu cầu đăng ký/đăng nhập mỗi IP trong 15 phút. Vượt giới hạn trả 429 và `Retry-After`. Sai tên hoặc mật khẩu cùng trả `401 INVALID_CREDENTIALS`.
 
-Response:
+Đăng ký trả 201 và đăng nhập ngay. Đăng nhập trả 200. Cả hai đặt cookie `HttpOnly` và trả:
 
 ```text
-data: {
-  user: { id, username, createdAt },
-  expiresAt: <ISO UTC timestamp>,
-  canSaveScores: true
-}
+data: { user: { id, username, createdAt }, expiresAt: <ISO UTC>, canSaveScores: true }
 ```
 
-Cookie `HttpOnly` được đặt cùng response. FE hiển thị `user.username` theo dữ liệu server, gửi `credentials: 'include'` cho các request tiếp theo. Khi đổi tên, gửi cùng cookie hiện tại để backend thu hồi phiên cũ và tạo phiên mới.
+`GET /auth/me` khôi phục phiên sau khi tải lại trang, trả cùng thông tin. FE dùng `credentials: 'include'` và không lưu token/mật khẩu vào localStorage. Tên và mật khẩu không nằm trên URL. Khi triển khai thực tế cần HTTPS và `COOKIE_SECURE=true`.
 
-Tên không mật khẩu là **bí danh công khai**, không xác minh danh tính: nhập lại cùng tên sẽ dùng chung hồ sơ và thành tích. Tên của tài khoản có mật khẩu cũ không dùng được theo cách này; API trả `409 NAME_UNAVAILABLE` và người chơi cần chọn tên khác.
+**Chơi khách:** `POST /auth/guest` với `{}` trả `{ data: { user: null, canSaveScores: false } }`, thu hồi phiên cũ và xóa cookie. Khách được chơi và đọc bảng điểm nhưng gọi `/scores`, `/me/scores` hoặc `/me/records` sẽ bị từ chối bằng 401. Logout dùng `POST /auth/logout` với `{}`.
 
-**Chơi khách:** gọi `POST /auth/guest`, body `{}`. Không cần có phiên trước đó. Response:
+**Lưu điểm:** tài khoản đăng nhập gửi kết quả tới `/scores` theo contract bên dưới; backend tự tính điểm và lấy user ID từ cookie. Với MySQL, lượt hợp lệ được lưu bền vững vào lịch sử và cập nhật kỷ lục cá nhân. Phản hồi có `leaderboard: { limit: 10, qualified, rank }`: chỉ kỷ lục đủ cao mới vào Top 10.
 
-```json
-{ "data": { "user": null, "canSaveScores": false } }
-```
+Hunt đã được cấu hình điểm. Classic vẫn trả `409 SCORING_NOT_CONFIGURED` vì hệ số chưa chốt; đăng nhập không bỏ qua điều kiện này.
 
-Backend thu hồi phiên tên người chơi cũ (nếu có) và xóa cookie. Khách không có user ID hoặc phiên được lưu điểm. Kể cả dùng lại cookie cũ sau khi chuyển sang khách, `POST /scores` vẫn bị từ chối bằng `401 UNAUTHENTICATED`. FE vẫn có thể chạy gameplay và hiển thị kết quả tạm trong lượt, nhưng không gửi lưu điểm và không lưu điểm khách vào lịch sử hay bảng xếp hạng.
+Luồng FE: **đăng ký/đăng nhập hoặc khách → chọn chế độ → chơi → kết thúc → chỉ gửi lưu nếu có phiên hợp lệ → hiển thị trạng thái lưu/Top 10**. Đổi tài khoản phải bắt đầu lượt mới. Mỗi lượt giữ nguyên user ID và phiên bản luật đã chụp lúc bắt đầu.
 
-`GET /auth/me` khôi phục phiên tên người chơi sau khi tải lại trang; 401 nghĩa là hiện chưa có phiên hợp lệ. FE hiển thị lựa chọn nhập tên/chơi khách khi đó.
-
-**Lưu điểm và điều kiện lên bảng:** khi kết thúc lượt của người chơi có tên, FE gọi `POST /scores` theo contract phía dưới. Backend tính điểm, cập nhật kỷ lục và trả thêm:
-
-```json
-{ "leaderboard": { "limit": 10, "qualified": true, "rank": 1 } }
-```
-
-Đây là vị trí của **kỷ lục hiện tại của hồ sơ** trong Top 10 ngay sau khi lưu. `qualified: false`, `rank: null` nghĩa là chưa vào Top 10; lịch sử cá nhân vẫn ghi nhận lượt hợp lệ. FE đọc `GET /leaderboard?mode=classic&limit=10` hoặc `mode=hunt` để hiển thị bảng. Chỉ riêng việc chọn tên chưa làm xuất hiện một dòng điểm.
-
-`canSaveScores: true` thể hiện quyền gửi kết quả. Hunt đã đủ hệ số để lưu điểm. Classic vẫn trả `409 SCORING_NOT_CONFIGURED` vì hệ số Classic còn trống; không báo lưu thành công trong trường hợp đó.
-
-Luồng FE: **chọn tên/khách → bắt đầu lượt → kết thúc lượt → nếu có tên thì gửi kết quả → đọc trạng thái Top 10**. Cố định lựa chọn người chơi cho từng lượt; đổi người chơi thì bắt đầu lượt mới, không chuyển điểm của lượt cũ sang tên mới. Luồng này đã có trong demo được cho phép, có thể dùng làm tài liệu tham khảo để FE tích hợp.
-
-### API tài khoản có mật khẩu cũ — tương thích
-
-Đăng ký: `{ "username": "Player_One", "password": "your-password", "confirmPassword": "your-password" }`.
-
-Username dùng 3–30 ký tự ASCII gồm chữ, số và `_`; phân biệt tên hiển thị nhưng không phân biệt hoa/thường khi tìm tài khoản. Password mới dài 8–128 ký tự, không tự trim. Password được hash bằng scrypt với salt ngẫu nhiên, không trả về qua API.
-
-Đăng ký trả `{ "data": { "user": { "id", "username", "createdAt" } } }`. Đăng nhập và `/auth/me` trả `{ "data": { "user": { "id", "username", "createdAt" }, "expiresAt" } }`. Logout trả `{ "data": { "loggedOut": true } }`. Phiên đã hết hạn hoặc đã logout trả 401.
+**Chuyển đổi từ bản cũ:** `/auth/player` trả `410 PASSWORD_REQUIRED` và không tạo phiên. Phiên của hồ sơ chỉ có tên không còn được lưu điểm. Hồ sơ/điểm cũ giữ nguyên; người chơi chọn tên mới để đăng ký. Không tự gán mật khẩu cho tên cũ vì không có thông tin chứng minh chủ sở hữu. Tài khoản đã có mật khẩu vẫn đăng nhập bình thường.
 
 ### Cấu hình game
 
@@ -393,7 +384,7 @@ Mỗi item có `{ "rank", "username", "score", "achievedAt" }`. Mỗi người x
 | 403 | `ORIGIN_NOT_ALLOWED` | Kiểm tra origin FE và cấu hình backend |
 | 404 | `NOT_FOUND` | Kiểm tra endpoint |
 | 409 | `USERNAME_TAKEN` | Yêu cầu chọn username khác |
-| 409 | `NAME_UNAVAILABLE` | Tên đã thuộc tài khoản có mật khẩu cũ, chọn tên khác |
+| 410 | `PASSWORD_REQUIRED` | Luồng chỉ nhập tên đã ngừng; chuyển sang đăng ký/đăng nhập |
 | 409 | `SCORING_NOT_CONFIGURED` | Hệ số/màn chưa chốt, không báo lưu điểm thành công |
 | 409 | `RULES_VERSION_MISMATCH` | Tải cấu hình mới trước lượt chơi mới; không gán phiên bản mới vào kết quả cũ |
 | 409 | `RUN_ID_CONFLICT` | Giữ nguyên nội dung khi retry; lượt mới phải có UUID mới |
@@ -409,7 +400,7 @@ Ví dụ lỗi:
   "error": {
     "code": "VALIDATION_ERROR",
     "message": "Request validation failed.",
-    "details": [{ "field": "confirmPassword", "message": "Must match password." }],
+    "details": [{ "field": "password", "message": "Must be a string containing 15 to 128 characters." }],
     "requestId": "generated-request-id"
   }
 }
@@ -417,19 +408,26 @@ Ví dụ lỗi:
 
 ## Kiểm thử
 
-`pnpm test` chạy kiểm thử HTTP và nghiệp vụ: chọn tên không mật khẩu, tên Unicode, tên trùng, khách không được lưu điểm, chuyển tên/khách thu hồi phiên cũ, điều kiện vào Top 10, tài khoản cũ, cookie, hết hạn phiên, logout, CORS, JSON lỗi, rate limit, phân quyền dữ liệu, lưu trùng, kỷ lục và The Hunt. Kiểm thử chạy với repository trong bộ nhớ và thời gian có thể điều khiển, không cần database.
+`pnpm test` tại `backend` kiểm thử đăng ký bằng hai trường, mật khẩu, tên trùng và đăng ký đồng thời, cookie/phiên, thu hồi quyền tên cũ, khách, phân quyền điểm, rate limit, lưu trùng, kỷ lục và Hunt. Các ca MySQL tự bỏ qua khi chưa cấu hình database test.
 
-`pnpm check` kiểm tra cú pháp toàn bộ JavaScript trong source, test, scripts và cấu hình shared.
+Chạy tất cả kiểm thử HTTP, client phiên và engine tại thư mục gốc:
+
+```powershell
+node --test --test-concurrency=2 backend/test/*.test.js demo/classic/*.test.mjs demo/hunt/engine.test.mjs
+```
+
+`pnpm check` kiểm tra cú pháp. Để chạy `backend/test/mysql.test.js`, cấu hình một database **riêng có hậu tố `_test`**, khởi tạo schema bằng `pnpm db:init`, rồi chạy file test. Bộ test tích hợp **xóa dữ liệu trong database test** trước mỗi ca; không dùng database chứa điểm thật.
 
 ## Những quyết định còn chờ
 
 - Hệ số điểm Classic.
 - Các màn mở rộng sau hai màn Hunt hiện có; hai màn đầu và hệ số của chúng đã được chốt.
-- Adapter database do phần phụ trách database thực hiện. Backend hiện không có dependency MySQL hoặc mã SQL.
 
 ## Tài liệu kỹ thuật tham khảo
 
 - [Express API](https://expressjs.com/en/5x/api/)
+- [OWASP Authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+- [OWASP Password Storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 - [Node.js Crypto](https://nodejs.org/api/crypto.html)
 - [Node.js Test Runner](https://nodejs.org/api/test.html)
 - [pnpm settings](https://pnpm.io/settings)

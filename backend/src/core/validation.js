@@ -45,18 +45,10 @@ export function credentials(body, registration = false) {
   if (!/^[A-Za-z0-9_]{3,30}$/.test(username)) {
     invalid('username', 'Use 3 to 30 ASCII letters, digits, or underscores.');
   }
-  const password = string(body.password, 'password', registration ? 8 : 1, 128);
-  if (registration && body.confirmPassword !== password) {
+  const password = string(body.password, 'password', registration ? 15 : 1, 128);
+  // Older clients may send confirmation; new clients only need username and password.
+  if (registration && body.confirmPassword !== undefined && body.confirmPassword !== password) {
     invalid('confirmPassword', 'Must match password.');
   }
   return { username, password };
-}
-
-export function playerName(body) {
-  onlyKeys(body, ['username']);
-  const username = string(body.username, 'username', 1, 128).normalize('NFC').trim().replace(/ +/g, ' ');
-  if ([...username].length < 2 || [...username].length > 30 || !/^[\p{L}\p{N}][\p{L}\p{N} _.-]*$/u.test(username)) {
-    invalid('username', 'Use 2 to 30 letters, digits, spaces, underscores, dots, or hyphens. Start with a letter or digit.');
-  }
-  return username;
 }

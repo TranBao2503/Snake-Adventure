@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ApiError } from '../../core/errors.js';
-import { credentials, playerName } from '../../core/validation.js';
+import { credentials } from '../../core/validation.js';
 import { hashPassword, verifyPassword } from '../../core/passwords.js';
 
 const tokenHash = (token) => createHash('sha256').update(token).digest('hex');
@@ -22,32 +22,14 @@ export function createAuthService({ repositories, config, now }) {
   }
 
   return {
-    async playAsName(body, previousToken) {
-      const username = playerName(body);
-      let user = await repositories.users.findByUsername(username);
-      if (!user) {
-        try {
-          user = await repositories.users.create({ username, passwordHash: null, createdAt: now().toISOString() });
-        } catch (error) {
-          // A simultaneous request may have reserved the same normalized name.
-          if (error.code !== 'USERNAME_TAKEN') throw error;
-          user = await repositories.users.findByUsername(username);
-          if (!user) throw error;
-        }
-      }
-      // Name-only play must never bypass an existing password-protected account.
-      if (user.passwordHash !== null) {
-        throw new ApiError(409, 'NAME_UNAVAILABLE', 'This name belongs to a password-protected account. Choose another name.');
-      }
-      return createSession(user, previousToken);
-    },
-    async register(body) {
+    async register(body, previousToken) {
       const { username, password } = credentials(body, true);
       if (await repositories.users.findByUsername(username)) {
         throw new ApiError(409, 'USERNAME_TAKEN', 'Username is already registered.');
       }
       const passwordHash = await hashPassword(password);
-      return publicUser(await repositories.users.create({ username, passwordHash, createdAt: now().toISOString() }));
+      const user = await repositories.users.create({ username, passwordHash, createdAt: now().toISOString() });
+      return createSession(user, previousToken);
     },
     async login(body, previousToken) {
       const { username, password } = credentials(body);
@@ -64,7 +46,8 @@ export function createAuthService({ repositories, config, now }) {
       }
       const session = await repositories.sessions.findActive(tokenHash(token), now().toISOString());
       const user = session && await repositories.users.findById(session.userId);
-      if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Please sign in.');
+      // Sessions from the retired name-only flow cannot authorize score ownership.
+      if (!user?.passwordHash) throw new ApiError(401, 'UNAUTHENTICATED', 'Please sign in.');
       return { user: publicUser(user), expiresAt: session.expiresAt };
     },
     async logout(token) {

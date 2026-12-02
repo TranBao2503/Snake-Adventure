@@ -1,143 +1,140 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { harness, signIn, configuredRules } from './helpers.js';
-import { gameRules } from '../src/config/game-rules.js';
+import { createMemoryRepositories } from '../src/repositories/memory.js';
 
-async function chooseName(api, username, cookie) {
-  const response = await api.request('/auth/player', { method: 'POST', body: { username }, cookie });
-  return {
-    ...response,
-    cookie: response.headers.get('set-cookie')?.split(';')[0],
-  };
-}
+const account = { username: 'New_Player', password: 'a long snake passphrase' };
+const classicRun = () => ({
+  runId: randomUUID(), mode: 'classic', rulesVersion: 'test-v1',
+  foodEaten: 3, activeDurationMs: 30000, endReason: 'collision',
+});
 
-function classicRun(foodEaten = 3) {
-  return {
-    runId: randomUUID(), mode: 'classic', rulesVersion: 'test-v1',
-    foodEaten, activeDurationMs: 30000, endReason: 'collision',
-  };
-}
-
-test('a player can choose a Unicode name without providing a password', async (t) => {
-  const api = await harness(t);
-  const response = await chooseName(api, '  Bảo   Snake  ');
-  assert.equal(response.status, 200);
-  assert.equal(response.body.data.user.username, 'Bảo Snake');
+test('registration only needs username and password and signs the new account in', async (t) => {
+  const repositories = createMemoryRepositories();
+  const api = await harness(t, { repositories });
+  const response = await api.request('/auth/register', { method: 'POST', body: account });
+  assert.equal(response.status, 201);
   assert.equal(response.body.data.canSaveScores, true);
   assert.deepEqual(Object.keys(response.body.data.user).sort(), ['createdAt', 'id', 'username']);
   assert.match(response.headers.get('set-cookie'), /HttpOnly/);
-  const profile = await api.request('/auth/me', { cookie: response.cookie });
+  const cookie = response.headers.get('set-cookie').split(';')[0];
+  const profile = await api.request('/auth/me', { cookie });
   assert.equal(profile.status, 200);
   assert.equal(profile.body.data.user.id, response.body.data.user.id);
+  assert.equal(profile.body.data.canSaveScores, true);
+  const stored = await repositories.users.findByUsername(account.username);
+  assert.notEqual(stored.passwordHash, account.password);
+  assert.match(stored.passwordHash, /^scrypt\$/);
+  assert.equal(JSON.stringify(response.body).includes(stored.passwordHash), false);
 });
 
-test('returning name-only players reuse their record without case or Unicode variants creating duplicates', async (t) => {
+test('registration validates conventional username and password limits without extra required fields', async (t) => {
   const api = await harness(t);
-  const first = await chooseName(api, 'Bảo Snake');
-  const second = await chooseName(api, 'bảo snake'.normalize('NFD'));
-  assert.equal(second.status, 200);
-  assert.equal(first.body.data.user.id, second.body.data.user.id);
-  assert.equal(second.body.data.user.username, 'Bảo Snake');
-});
-
-test('concurrent name selection creates one identity and valid independent sessions', async (t) => {
-  const api = await harness(t);
-  const responses = await Promise.all(Array.from({ length: 4 }, () => chooseName(api, 'Same Player')));
-  assert.ok(responses.every((response) => response.status === 200));
-  assert.equal(new Set(responses.map((response) => response.body.data.user.id)).size, 1);
-  for (const response of responses) {
-    assert.equal((await api.request('/auth/me', { cookie: response.cookie })).status, 200);
-  }
-});
-
-test('invalid names and credential fields are rejected by the name-only endpoint', async (t) => {
-  const api = await harness(t);
-  for (const username of ['', ' ', 'a', '<script>alert(1)</script>', 'a'.repeat(31), 'A\nB', '_Player', 123]) {
-    const response = await chooseName(api, username);
-    assert.equal(response.status, 400);
+  const invalidBodies = [
+    {}, { ...account, username: 'ab' }, { ...account, username: 'a'.repeat(31) },
+    { ...account, username: '<script>' }, { ...account, username: 'With Space' },
+    { ...account, password: 'short' }, { ...account, password: 'x'.repeat(14) },
+    { ...account, password: 'x'.repeat(129) }, { ...account, password: 123 },
+    { ...account, email: 'unneeded@example.com' },
+  ];
+  for (const body of invalidBodies) {
+    const response = await api.request('/auth/register', { method: 'POST', body });
+    assert.equal(response.status, 400, JSON.stringify(body));
     assert.equal(response.body.error.code, 'VALIDATION_ERROR');
   }
-  const extra = await api.request('/auth/player', { method: 'POST', body: { username: 'Player', password: 'unexpected' } });
-  assert.equal(extra.status, 400);
-});
-
-test('name-only play cannot bypass an existing password-protected account', async (t) => {
-  const api = await harness(t);
-  const protectedPlayer = await signIn(api, 'Protected_Player');
-  const response = await chooseName(api, 'protected_player', protectedPlayer.cookie);
-  assert.equal(response.status, 409);
-  assert.equal(response.body.error.code, 'NAME_UNAVAILABLE');
-  assert.equal((await api.request('/auth/me', { cookie: protectedPlayer.cookie })).status, 200);
-});
-
-test('the legacy password endpoint handles a name-only account as invalid credentials', async (t) => {
-  const api = await harness(t);
-  await chooseName(api, 'Named_Player');
-  const response = await api.request('/auth/login', {
-    method: 'POST', body: { username: 'Named_Player', password: 'not-a-password' },
+  const valid = await api.request('/auth/register', {
+    method: 'POST', body: { username: 'abc', password: ' tiếng Việt và dấu cách ' },
   });
-  assert.equal(response.status, 401);
-  assert.equal(response.body.error.code, 'INVALID_CREDENTIALS');
+  assert.equal(valid.status, 201);
 });
 
-test('guest selection works without a named account and never creates a score identity', async (t) => {
-  const api = await harness(t, { rules: configuredRules() });
-  const guest = await api.request('/auth/guest', { method: 'POST', body: {} });
-  assert.equal(guest.status, 200);
-  assert.deepEqual(guest.body.data, { user: null, canSaveScores: false });
-  assert.match(guest.headers.get('set-cookie'), /Expires=Thu, 01 Jan 1970/);
-  const save = await api.request('/scores', { method: 'POST', body: classicRun() });
-  assert.equal(save.status, 401);
-  assert.deepEqual((await api.request('/leaderboard?mode=classic')).body.data.items, []);
+test('concurrent case variants can create only one password account', async (t) => {
+  const api = await harness(t);
+  const results = await Promise.all(['New_Player', 'new_player', 'NEW_PLAYER'].map((username) =>
+    api.request('/auth/register', { method: 'POST', body: { ...account, username } })));
+  assert.deepEqual(results.map((response) => response.status).sort(), [201, 409, 409]);
+  const response = await api.request('/auth/login', { method: 'POST', body: { ...account, username: 'new_player' } });
+  assert.equal(response.status, 200);
 });
 
-test('switching to guest revokes the old session and blocks score writes with its retained cookie', async (t) => {
+test('the retired name-only endpoint cannot create an identity or bypass a password', async (t) => {
+  const repositories = createMemoryRepositories();
+  const api = await harness(t, { repositories });
+  const response = await api.request('/auth/player', { method: 'POST', body: { username: account.username } });
+  assert.equal(response.status, 410);
+  assert.equal(response.body.error.code, 'PASSWORD_REQUIRED');
+  assert.equal(response.headers.get('set-cookie'), null);
+  assert.equal(await repositories.users.findByUsername(account.username), null);
+});
+
+test('old name-only profiles and sessions cannot log in, claim a password or save scores', async (t) => {
+  const repositories = createMemoryRepositories();
+  const createdAt = new Date().toISOString();
+  const oldUser = await repositories.users.create({ username: account.username, passwordHash: null, createdAt });
+  const token = randomBytes(32).toString('hex');
+  await repositories.sessions.create({
+    tokenHash: createHash('sha256').update(token).digest('hex'), userId: oldUser.id,
+    createdAt, expiresAt: new Date(Date.now() + 60000).toISOString(),
+  });
+  const api = await harness(t, { repositories, rules: configuredRules() });
+  const cookie = `snake_session=${token}`;
+  assert.equal((await api.request('/auth/me', { cookie })).status, 401);
+  assert.equal((await api.request('/scores', { method: 'POST', body: classicRun(), cookie })).status, 401);
+  assert.equal((await api.request('/auth/register', { method: 'POST', body: account })).status, 409);
+  const login = await api.request('/auth/login', { method: 'POST', body: account });
+  assert.equal(login.status, 401);
+  assert.equal(login.body.error.code, 'INVALID_CREDENTIALS');
+  const unchanged = await repositories.users.findByUsername(account.username);
+  assert.equal(unchanged.passwordHash, null);
+});
+
+test('guest play creates no score identity and switching to guest revokes a valid login', async (t) => {
   const api = await harness(t, { rules: configuredRules() });
-  const player = await chooseName(api, 'Former Player');
+  const anonymous = await api.request('/auth/guest', { method: 'POST', body: {} });
+  assert.deepEqual(anonymous.body.data, { user: null, canSaveScores: false });
+  const player = await signIn(api);
   const guest = await api.request('/auth/guest', { method: 'POST', body: {}, cookie: player.cookie });
   assert.equal(guest.status, 200);
-  assert.equal((await api.request('/auth/me', { cookie: player.cookie })).status, 401);
-  assert.equal((await api.request('/me/scores', { cookie: player.cookie })).status, 401);
-  const save = await api.request('/scores', { method: 'POST', body: classicRun(), cookie: player.cookie });
-  assert.equal(save.status, 401);
+  assert.match(guest.headers.get('set-cookie'), /Expires=Thu, 01 Jan 1970/);
+  for (const cookie of [undefined, player.cookie]) {
+    assert.equal((await api.request('/scores', { method: 'POST', body: classicRun(), cookie })).status, 401);
+    assert.equal((await api.request('/me/scores', { cookie })).status, 401);
+  }
   assert.deepEqual((await api.request('/leaderboard?mode=classic')).body.data.items, []);
 });
 
-test('switching names rotates the session and preserves personal record ownership', async (t) => {
+test('registering a different account rotates the cookie and keeps score ownership separate', async (t) => {
   const api = await harness(t, { rules: configuredRules() });
-  const first = await chooseName(api, 'First Player');
-  await api.request('/scores', { method: 'POST', body: classicRun(5), cookie: first.cookie });
-  const second = await chooseName(api, 'Second Player', first.cookie);
+  const first = await signIn(api);
+  const saved = await api.request('/scores', { method: 'POST', body: classicRun(), cookie: first.cookie });
+  assert.equal(saved.status, 201);
+  assert.equal(saved.body.data.run.score, 30);
+  const second = await api.request('/auth/register', { method: 'POST', cookie: first.cookie, body: account });
+  const cookie = second.headers.get('set-cookie').split(';')[0];
   assert.equal((await api.request('/auth/me', { cookie: first.cookie })).status, 401);
-  assert.deepEqual((await api.request('/me/records', { cookie: second.cookie })).body.data, { classic: null, hunt: null });
-  const returned = await chooseName(api, 'first player', second.cookie);
-  assert.equal((await api.request('/me/records', { cookie: returned.cookie })).body.data.classic.score, 50);
+  assert.deepEqual((await api.request('/me/records', { cookie })).body.data, { classic: null, hunt: null });
+  const returned = await api.request('/auth/login', {
+    method: 'POST', cookie, body: { username: 'player_one', password: 'snake-test-pass' },
+  });
+  const restored = returned.headers.get('set-cookie').split(';')[0];
+  assert.equal((await api.request('/me/records', { cookie: restored })).body.data.classic.score, 30);
+  assert.equal((await api.request('/auth/me', { cookie })).status, 401);
 });
 
-test('name-only players can save configured scores and receive their Top 10 qualification', async (t) => {
-  const api = await harness(t, { rules: configuredRules() });
-  for (let index = 1; index <= 10; index += 1) {
-    const player = await chooseName(api, `Player ${index}`);
-    const saved = await api.request('/scores', { method: 'POST', body: classicRun(index), cookie: player.cookie });
-    assert.equal(saved.status, 201);
-    assert.equal(saved.body.data.leaderboard.qualified, true);
-  }
-  const lowPlayer = await chooseName(api, 'Low Player');
-  const low = await api.request('/scores', { method: 'POST', body: classicRun(0), cookie: lowPlayer.cookie });
-  assert.deepEqual(low.body.data.leaderboard, { limit: 10, qualified: false, rank: null });
-  assert.equal((await api.request('/leaderboard?mode=classic')).body.data.items.length, 10);
-
-  const improved = await api.request('/scores', { method: 'POST', body: classicRun(20), cookie: lowPlayer.cookie });
-  assert.deepEqual(improved.body.data.leaderboard, { limit: 10, qualified: true, rank: 1 });
-  assert.equal((await api.request('/leaderboard?mode=classic')).body.data.items[0].username, 'Low Player');
-});
-
-test('name-only sessions still respect undecided scoring rules', async (t) => {
+test('Hunt scores from password accounts are recomputed and saved only to their signed-in identity', async (t) => {
   const api = await harness(t);
-  const player = await chooseName(api, 'No Coefficients');
-  const body = { ...classicRun(), rulesVersion: gameRules.version };
-  const response = await api.request('/scores', { method: 'POST', body, cookie: player.cookie });
-  assert.equal(response.status, 409);
-  assert.equal(response.body.error.code, 'SCORING_NOT_CONFIGURED');
+  const player = await signIn(api);
+  const config = (await api.request('/game-config')).body.data;
+  const body = {
+    runId: randomUUID(), mode: 'hunt', rulesVersion: config.version, activeDurationMs: 70000, endReason: 'collision',
+    levelResults: [{ levelId: 'hunt-meadow', activeDurationMs: 70000, enteredPortal: true, preyCaught: { mouse: 20 } }],
+  };
+  const saved = await api.request('/scores', { method: 'POST', cookie: player.cookie, body });
+  assert.equal(saved.status, 201);
+  assert.equal(saved.body.data.run.score, 2900);
+  assert.deepEqual(saved.body.data.leaderboard, { limit: 10, qualified: true, rank: 1 });
+  const forged = await api.request('/scores', { method: 'POST', cookie: player.cookie, body: { ...body, userId: 'someone-else' } });
+  assert.equal(forged.status, 400);
+  assert.equal((await api.request('/me/scores?mode=hunt', { cookie: player.cookie })).body.data.pagination.total, 1);
 });

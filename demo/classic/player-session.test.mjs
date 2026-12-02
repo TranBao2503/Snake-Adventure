@@ -12,20 +12,22 @@ test('local-file guest play works without any network request', async () => {
   await session.selectGuest();
   assert.deepEqual(await session.saveRun({}), { saved: false, reason: 'guest' });
   assert.deepEqual(calls, []);
-  await assert.rejects(() => session.selectName('Player'), (error) => error.code === 'SERVER_REQUIRED');
+  await assert.rejects(() => session.signIn('Player', 'password'), (error) => error.code === 'SERVER_REQUIRED');
 });
 
-test('named selection sends only a name with credentialed JSON requests', async () => {
+test('sign-in sends username and password in a credentialed JSON POST without retaining the password', async () => {
   let request;
   const session = new PlayerSession({ fetchImpl: async (path, options) => {
     request = { path, options };
-    return reply({ user: { id: 'player-1', username: 'Bảo Snake' } });
+    return reply({ user: { id: 'player-1', username: 'Bao_Snake' } });
   } });
-  await session.selectName('Bảo Snake');
-  assert.equal(request.path, '/api/v1/auth/player');
+  await session.signIn('Bao_Snake', 'a long snake passphrase');
+  assert.equal(request.path, '/api/v1/auth/login');
   assert.equal(request.options.credentials, 'include');
-  assert.deepEqual(JSON.parse(request.options.body), { username: 'Bảo Snake' });
-  assert.equal(session.player.user.username, 'Bảo Snake');
+  assert.deepEqual(JSON.parse(request.options.body), { username: 'Bao_Snake', password: 'a long snake passphrase' });
+  assert.equal(session.player.kind, 'account');
+  assert.equal(session.player.user.username, 'Bao_Snake');
+  assert.equal(JSON.stringify(session.player).includes('passphrase'), false);
 });
 
 test('switching to guest revokes the server session and suppresses every score request', async () => {
@@ -33,7 +35,7 @@ test('switching to guest revokes the server session and suppresses every score r
   const session = new PlayerSession({ fetchImpl: async (path) => {
     calls.push(path); return reply({ user: null, canSaveScores: false });
   } });
-  session.player = { kind: 'named', user: { id: 'old-player' } };
+  session.player = { kind: 'account', user: { id: 'old-player' } };
   await session.selectGuest();
   const result = await session.saveRun({ playerId: 'old-player', mode: 'classic' });
   assert.equal(result.reason, 'guest');
@@ -54,7 +56,7 @@ test('an old profile restore cannot override a newer guest selection', async () 
 test('unconfigured scores and another captured identity never reach the API', async () => {
   let requests = 0;
   const session = new PlayerSession({ fetchImpl: async () => { requests += 1; } });
-  session.player = { kind: 'named', user: { id: 'current-player' } };
+  session.player = { kind: 'account', user: { id: 'current-player' } };
   assert.equal((await session.saveRun({ playerId: 'previous-player' })).reason, 'player_changed');
   assert.equal((await session.saveRun({ playerId: 'current-player', mode: 'classic', rulesVersion: 'draft-v1' })).reason, 'scoring_not_configured');
   assert.equal(requests, 0);
@@ -65,7 +67,7 @@ test('Hunt submission strips client score fields and preserves the run rules ver
   const session = new PlayerSession({ fetchImpl: async (path, options) => {
     assert.equal(path, '/api/v1/scores'); body = JSON.parse(options.body); return reply({ saved: true });
   } });
-  session.player = { kind: 'named', user: { id: 'player' } };
+  session.player = { kind: 'account', user: { id: 'player' } };
   session.rules = { scoringConfigured: { hunt: true }, version: 'new-version' };
   await session.saveRun({
     playerId: 'player', runId: 'run-1', mode: 'hunt', rulesVersion: 'captured-version', activeDurationMs: 5000, endReason: 'completed',
@@ -75,4 +77,26 @@ test('Hunt submission strips client score fields and preserves the run rules ver
   assert.equal('playerId' in body, false);
   assert.equal('score' in body.levelResults[0], false);
   assert.equal('foodScore' in body.levelResults[0], false);
+});
+
+test('registration sends exactly two fields and uses its authenticated response directly', async () => {
+  const session = new PlayerSession({ fetchImpl: async (path, options) => {
+    assert.equal(path, '/api/v1/auth/register');
+    assert.deepEqual(JSON.parse(options.body), { username: 'New_Player', password: 'a long snake passphrase' });
+    return reply({ user: { id: 'new-player', username: 'New_Player' }, canSaveScores: true });
+  } });
+  await session.signIn('New_Player', 'a long snake passphrase', 'register');
+  assert.equal(session.player.user.id, 'new-player');
+});
+
+test('an expired restored session clears the cached account and blocks score requests', async () => {
+  const calls = [];
+  const session = new PlayerSession({ fetchImpl: async (path) => {
+    calls.push(path);
+    return new Response(JSON.stringify({ error: { code: 'UNAUTHENTICATED', message: 'Please sign in.' } }), { status: 401 });
+  } });
+  session.player = { kind: 'account', user: { id: 'old-player' } };
+  assert.equal(await session.restore(), null);
+  assert.equal((await session.saveRun({ playerId: 'old-player' })).saved, false);
+  assert.deepEqual(calls, ['/api/v1/auth/me']);
 });

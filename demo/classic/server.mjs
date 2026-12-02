@@ -4,6 +4,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../../backend/src/app.js';
 import { readEnvironment } from '../../backend/src/config/environment.js';
+import { loadBackendEnvironment } from '../../backend/src/config/load-env.js';
+import { openStorage } from '../../backend/src/repositories/storage.js';
 
 export async function createDemoServer(options = {}) {
   const config = { ...readEnvironment(), ...options.config, cookieName: options.config?.cookieName ?? 'snake_demo_session' };
@@ -58,12 +60,20 @@ export async function createDemoServer(options = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  loadBackendEnvironment();
   const port = Number(process.env.DEMO_PORT ?? 4173);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('DEMO_PORT must be between 1 and 65535.');
-  const server = await createDemoServer();
-  server.listen(port, '127.0.0.1', () => console.log(`Snake Adventure demo: http://127.0.0.1:${port}`));
-  server.on('error', (error) => { console.error(error.message); process.exitCode = 1; });
+  const store = await openStorage().catch((error) => { console.error(error.message); process.exit(1); });
+  let server;
+  try { server = await createDemoServer({ repositories: store.repositories, storage: store.storage }); }
+  catch (error) { await store.close(); throw error; }
+  server.listen(port, '127.0.0.1', () => {
+    console.log(`Snake Adventure demo: http://127.0.0.1:${port}`);
+    console.log(store.storage.name === 'mysql' ? 'Storage: MySQL. Accounts and scores are persistent.'
+      : 'Storage: temporary memory. Accounts and scores are lost on restart.');
+  });
+  server.on('error', (error) => { console.error(error.message); void store.close(); process.exitCode = 1; });
   for (const signal of ['SIGINT', 'SIGTERM']) {
-    process.once(signal, () => { server.close(); server.closeAllConnections(); });
+    process.once(signal, () => { server.close(() => { void store.close(); }); server.closeAllConnections(); });
   }
 }

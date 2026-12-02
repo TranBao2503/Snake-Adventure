@@ -21,9 +21,7 @@ export function createRoutes({ auth, scores, rules, config, now, storage = { nam
   router.get('/game-config', (req, res) => res.json({ data: publicGameRules(rules) }));
 
   router.post('/auth/player', rateLimit, async (req, res) => {
-    const result = await auth.playAsName(req.body, readCookie(req, config.cookieName));
-    res.cookie(config.cookieName, result.token, { ...cookieOptions, maxAge: config.sessionTtlSeconds * 1000 });
-    res.json({ data: { user: result.user, expiresAt: result.expiresAt, canSaveScores: true } });
+    throw new ApiError(410, 'PASSWORD_REQUIRED', 'Name-only sign-in is no longer available. Register or sign in with a password.');
   });
   router.post('/auth/guest', async (req, res) => {
     onlyKeys(req.body, []);
@@ -33,14 +31,16 @@ export function createRoutes({ auth, scores, rules, config, now, storage = { nam
   });
 
   router.post('/auth/register', rateLimit, async (req, res) => {
-    res.status(201).json({ data: { user: await auth.register(req.body) } });
+    const result = await auth.register(req.body, readCookie(req, config.cookieName));
+    res.cookie(config.cookieName, result.token, { ...cookieOptions, maxAge: config.sessionTtlSeconds * 1000 });
+    res.status(201).json({ data: { user: result.user, expiresAt: result.expiresAt, canSaveScores: true } });
   });
   router.post('/auth/login', rateLimit, async (req, res) => {
     const result = await auth.login(req.body, readCookie(req, config.cookieName));
     res.cookie(config.cookieName, result.token, { ...cookieOptions, maxAge: config.sessionTtlSeconds * 1000 });
-    res.json({ data: { user: result.user, expiresAt: result.expiresAt } });
+    res.json({ data: { user: result.user, expiresAt: result.expiresAt, canSaveScores: true } });
   });
-  router.get('/auth/me', signedIn, (req, res) => res.json({ data: req.auth }));
+  router.get('/auth/me', signedIn, (req, res) => res.json({ data: { ...req.auth, canSaveScores: true } }));
   router.post('/auth/logout', signedIn, async (req, res) => {
     onlyKeys(req.body, []);
     await auth.logout(req.sessionToken);

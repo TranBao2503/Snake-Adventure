@@ -1,6 +1,6 @@
 # The Hunt — hai màn và luật tính điểm
 
-Chọn The Hunt từ `../classic/index.html`, hoặc chạy `node demo/classic/server.mjs` từ thư mục gốc và mở `http://127.0.0.1:4173`. Mở file trực tiếp vẫn chơi được bằng khách; chơi có tên/lưu điểm cần server.
+Chọn The Hunt từ `../classic/index.html`, hoặc chạy `node demo/classic/server.mjs` từ thư mục gốc và mở `http://127.0.0.1:4173`. Mở file trực tiếp vẫn chơi được bằng khách; đăng nhập/lưu điểm cần server và cấu hình MySQL theo README chính.
 
 ## Đặc trưng đã triển khai
 
@@ -52,13 +52,13 @@ Ví dụ điểm thời gian: 60 giây → 1.000; 75 giây → 850; 160 giây tr
 - `levels.js`: adapter đưa luật dùng chung vào trình duyệt.
 - `engine.js`: `HuntGame`, không phụ thuộc DOM; dùng `ClassicGame` cho di chuyển và va chạm, tách riêng mồi/cổng/thời gian/màn.
 - `../classic/game.js`: vẽ bản đồ, sprite rắn, ảnh chuột/ếch từ FE xoay theo hướng di chuyển, cổng, HUD, giới thiệu và kết quả màn. Ảnh nằm trong `../classic/assets/Mouse.png` và `Frog.png`; có hình dự phòng khi ảnh chưa tải xong.
-- `../classic/player-session.js`: chặn lưu cho khách; gửi kết quả bằng cookie của tên đã chọn.
+- `../classic/player-session.js`: chặn lưu cho khách; gửi kết quả bằng cookie của tài khoản đã đăng nhập.
 
 Trạng thái: `ready → running → levelcomplete → ready`, hoặc `running → won/gameover`. `phase` tách `hunting`, `portal`, `complete`; `paused` giữ nguyên phase.
 
 `completedLevels` giữ `levelId`, `activeDurationMs`, `enteredPortal`, `preyCaught`, `foodScore`, `timeScore`, `score`. Khi gọi API, client chỉ gửi các trường kết quả gốc, loại bỏ các trường điểm tự tính để backend tính lại. Phiên bản luật và tên người chơi được giữ từ lúc bắt đầu lượt.
 
-Điểm Hunt đã được bật trên backend. Người chơi có tên được lưu kết quả theo các màn đã qua cổng; khách không được lưu thành tích. Chưa có database: API dùng RAM, mất dữ liệu khi restart. Nếu săn hết mồi nhưng va chạm trước khi vào cổng, màn đó chưa hoàn thành và không được cộng điểm.
+Điểm Hunt đã được bật trên backend. Tài khoản đăng nhập được lưu kết quả theo các màn đã qua cổng vào MySQL; khách không được lưu thành tích. Cấu hình kho lưu trữ trong backend/.env theo README chính. Chế độ memory chỉ dùng để thử tạm. Nếu săn hết mồi nhưng va chạm trước khi vào cổng, màn đó chưa hoàn thành và không được cộng điểm.
 
 ## Kiểm thử
 

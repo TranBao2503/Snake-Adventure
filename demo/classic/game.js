@@ -9,6 +9,7 @@
   let game = new ClassicGame();
   let run = null;
   let hasEntered = false;
+  let authAction = 'login';
   let leaderboardRequest = 0;
   const board = document.querySelector('#board');
   const context = board.getContext('2d');
@@ -51,6 +52,7 @@
     'hunt-stats', 'hunt-level', 'hunt-featured', 'hunt-remaining', 'hunt-timer', 'hunt-timer-label', 'hunt-portal',
     'hunt-food-score', 'hunt-time-score', 'portal-legend', 'demo-note',
     'hunt-targets', 'hunt-time-note',
+    'player-title', 'player-password', 'password-hint', 'auth-login', 'auth-register', 'continue-play',
   ].map((id) => [id, document.getElementById(id)]));
 
   let accumulator = 0;
@@ -422,7 +424,30 @@ function getSegmentAssetAndAngle(snake, index, direction) {
     elements['guest-play'].disabled = value;
     elements['cancel-player'].disabled = value;
     elements['player-name'].readOnly = value;
+    elements['player-password'].readOnly = value;
+    for (const id of ['auth-login', 'auth-register', 'continue-play']) elements[id].disabled = value;
     document.querySelectorAll('input[name="mode"]').forEach((input) => { input.disabled = value; });
+  }
+
+  function setAuthAction(action) {
+    authAction = action;
+    const registering = action === 'register';
+    elements['player-title'].textContent = registering ? 'Tạo tài khoản' : 'Đăng nhập';
+    elements['auth-login'].setAttribute('aria-pressed', String(!registering));
+    elements['auth-register'].setAttribute('aria-pressed', String(registering));
+    elements['player-password'].value = '';
+    elements['player-password'].minLength = registering ? 15 : 1;
+    elements['player-password'].autocomplete = registering ? 'new-password' : 'current-password';
+    elements['password-hint'].textContent = registering ? '15–128 ký tự. Có thể dùng cụm từ, tiếng Việt và dấu cách.' : 'Nhập mật khẩu của tài khoản.';
+    elements['named-play'].textContent = registering ? 'Tạo tài khoản và chơi →' : 'Đăng nhập và chơi →';
+    elements['player-message'].textContent = '';
+  }
+
+  function showCurrentAccount() {
+    elements['continue-play'].hidden = session.player?.kind !== 'account';
+    if (session.player?.kind === 'account') {
+      elements['continue-play'].textContent = `Chơi với tài khoản ${session.player.user.username} →`;
+    }
   }
 
   async function refreshLeaderboard() {
@@ -469,23 +494,27 @@ function getSegmentAssetAndAngle(snake, index, direction) {
     } catch (error) {
       if (run !== completed) return;
       elements['score-message'].textContent = error.code === 'UNAUTHENTICATED'
-        ? 'Phiên đã hết hạn. Chọn lại tên trước lượt tiếp theo.' : 'Chưa lưu được thành tích. Kết nối hoặc cấu hình game cần được kiểm tra.';
+        ? 'Phiên đã hết hạn. Đăng nhập lại trước lượt tiếp theo.' : 'Chưa lưu được thành tích. Vui lòng thử lại khi kết nối ổn định.';
     }
   }
 
-  async function choosePlayer(asGuest) {
+  async function choosePlayer(asGuest, useCurrentAccount = false) {
     busy(true);
     elements['player-message'].textContent = '';
     try {
       if (asGuest) await session.selectGuest();
-      else await session.selectName(elements['player-name'].value);
+      else if (useCurrentAccount) {
+        await session.restore();
+        if (session.player?.kind !== 'account') throw Object.assign(new Error('Please sign in.'), { code: 'UNAUTHENTICATED' });
+      } else await session.signIn(elements['player-name'].value, elements['player-password'].value, authAction);
+      elements['player-password'].value = '';
       stopClock();
       mode = document.querySelector('input[name="mode"]:checked').value;
       const huntRules = session.rules?.hunt?.levels?.length ? session.rules.hunt : globalThis.HuntRules;
       game = mode === 'hunt' ? new HuntGame({ rules: huntRules }) : new ClassicGame();
       run = null; hasEntered = true; lastUiState = ''; animFrame = 0;
       elements['player-display'].textContent = session.player.user?.username ?? 'Khách';
-      elements['player-policy'].textContent = asGuest ? 'Khách không được lưu điểm.' : 'Có thể ghi danh khi điểm đủ cao.';
+      elements['player-policy'].textContent = asGuest ? 'Khách không được lưu điểm.' : 'Đã đăng nhập. Thành tích được lưu vào tài khoản.';
       elements['mode-title'].textContent = mode === 'hunt' ? 'The Hunt' : 'Classic';
       elements['mode-description'].textContent = mode === 'hunt' ? 'Săn hết mồi. Tìm cổng ra. Giữ nguyên chiều dài.' : 'Ăn mồi, dài thêm. Cẩn thận với tường.';
       elements['mode-tag'].textContent = mode === 'hunt' ? 'THE HUNT · 2 MÀN' : 'CLASSIC · TƯỜNG BAO';
@@ -500,22 +529,34 @@ function getSegmentAssetAndAngle(snake, index, direction) {
       elements['player-gate'].hidden = true; elements['game-layout'].hidden = false;
       render(); board.focus({ preventScroll: true }); void refreshLeaderboard();
     } catch (error) {
-      elements['player-message'].textContent = error.code === 'VALIDATION_ERROR' ? 'Tên cần 2–30 ký tự: chữ, số, khoảng trắng hoặc _ . -. Bắt đầu bằng chữ hoặc số.'
-        : error.code === 'NAME_UNAVAILABLE' ? 'Tên này đang thuộc một tài khoản cũ. Hãy chọn tên khác.'
-          : error.code === 'RATE_LIMITED' ? 'Bạn đã thử quá nhiều lần. Hãy chờ một chút hoặc chơi khách.'
-            : 'Chơi có tên cần máy chủ. Chạy demo trên localhost hoặc chọn chơi khách.';
+      const messages = {
+        VALIDATION_ERROR: 'Tên cần 3–30 chữ A–Z, a–z, số hoặc _. Mật khẩu mới cần 15–128 ký tự.',
+        USERNAME_TAKEN: 'Tên đăng nhập đã được sử dụng. Hãy chọn tên khác.',
+        INVALID_CREDENTIALS: 'Tên đăng nhập hoặc mật khẩu không đúng.',
+        UNAUTHENTICATED: 'Phiên đã hết hạn. Vui lòng đăng nhập lại.',
+        RATE_LIMITED: 'Bạn đã thử quá nhiều lần. Hãy chờ một chút hoặc chơi khách.',
+        SERVER_REQUIRED: 'Hãy mở game qua máy chủ để đăng nhập, hoặc chọn chơi khách.',
+      };
+      elements['player-message'].textContent = messages[error.code] ?? 'Không kết nối được máy chủ. Vui lòng thử lại hoặc chơi khách.';
+      if (error.code === 'UNAUTHENTICATED') showCurrentAccount();
+      elements['player-password'].value = '';
     } finally { busy(false); }
   }
 
   elements['player-form'].addEventListener('submit', (event) => { event.preventDefault(); void choosePlayer(false); });
   elements['guest-play'].addEventListener('click', () => { void choosePlayer(true); });
+  elements['auth-login'].addEventListener('click', () => setAuthAction('login'));
+  elements['auth-register'].addEventListener('click', () => setAuthAction('register'));
+  elements['continue-play'].addEventListener('click', () => { void choosePlayer(false, true); });
   elements['refresh-leaderboard'].addEventListener('click', () => { void refreshLeaderboard(); });
   elements['change-player'].addEventListener('click', () => {
     if (game.status === 'running') togglePause();
     elements['player-gate'].hidden = false; elements['game-layout'].hidden = true;
     elements['cancel-player'].hidden = false;
     elements['player-name'].value = session.player.user?.username ?? '';
-    elements['player-message'].textContent = 'Chọn lại tên hoặc chế độ sẽ bắt đầu lượt mới.';
+    setAuthAction('login');
+    showCurrentAccount();
+    elements['player-message'].textContent = 'Đổi tài khoản hoặc chế độ sẽ bắt đầu lượt mới.';
     elements['player-name'].focus();
   });
   elements['cancel-player'].addEventListener('click', () => {
@@ -533,6 +574,7 @@ function getSegmentAssetAndAngle(snake, index, direction) {
   busy(true);
   Promise.allSettled([session.restore(), session.loadRules()]).then(() => {
     if (session.player?.user) elements['player-name'].value = session.player.user.username;
+    showCurrentAccount();
     busy(false);
   });
   render();

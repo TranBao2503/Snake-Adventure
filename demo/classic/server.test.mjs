@@ -17,6 +17,8 @@ test('the demo serves its HTML, both engines, session client, styles, and snake 
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.match(html, /id="player-name"/);
+  assert.match(html, /id="player-password"/);
+  assert.doesNotMatch(html, /name="(?:email|confirmPassword)"/);
   assert.match(html, /id="guest-play"/);
   assert.match(html, /value="hunt"/);
   const assets = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map((match) => match[1]);
@@ -32,12 +34,12 @@ test('the demo serves its HTML, both engines, session client, styles, and snake 
   }
 });
 
-test('same-origin demo APIs support a name, then guest invalidation, without a second server', async (t) => {
+test('same-origin demo APIs register with two fields, then revoke the login for guest play', async (t) => {
   const base = await start(t);
-  const named = await fetch(`${base}/api/v1/auth/player`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify({ username: 'Demo Player' }),
+  const named = await fetch(`${base}/api/v1/auth/register`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify({ username: 'Demo_Player', password: 'a long snake passphrase' }),
   });
-  assert.equal(named.status, 200);
+  assert.equal(named.status, 201);
   assert.match(named.headers.get('set-cookie'), /^snake_demo_session=/);
   const cookie = named.headers.get('set-cookie').split(';')[0];
   assert.equal((await fetch(`${base}/api/v1/auth/me`, { headers: { Cookie: cookie } })).status, 200);

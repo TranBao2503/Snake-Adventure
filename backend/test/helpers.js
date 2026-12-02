@@ -49,7 +49,8 @@ export async function harness(t, overrides = {}) {
 
 export async function signIn(api, username = 'Player_One') {
   const password = 'snake-test-pass';
-  await api.request('/auth/register', { method: 'POST', body: { username, password, confirmPassword: password } });
+  const registered = await api.request('/auth/register', { method: 'POST', body: { username, password } });
+  if (registered.status !== 201) throw new Error('Test registration failed.');
   const response = await api.request('/auth/login', { method: 'POST', body: { username, password } });
   if (response.status !== 200) throw new Error('Test login failed.');
   return { cookie: response.headers.get('set-cookie').split(';')[0], user: response.body.data.user };

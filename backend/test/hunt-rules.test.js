@@ -56,14 +56,15 @@ test('the backend requires exact quotas and portal entry before counting a stage
   assert.equal(calculateSubmission(lost, gameRules).score, 0);
 });
 
-test('named players can now save and rank an actual configured Hunt run, while guests cannot', async (t) => {
+test('signed-in accounts can save and rank an actual configured Hunt run, while guests cannot', async (t) => {
   const api = await harness(t);
   const config = (await api.request('/game-config')).body.data;
   assert.equal(config.version, 'hunt-v2');
   assert.equal(config.hunt.initialSnakeLength, 7);
   assert.deepEqual(config.hunt.preySpawning, { minPerWave: 1, maxPerWave: 2, refillCondition: 'wave_cleared' });
   assert.equal(config.hunt.preyCatalog.find((prey) => prey.id === 'mouse').moveIntervalMs, 1250);
-  const named = await api.request('/auth/player', { method: 'POST', body: { username: 'Hunt Player' } });
+  const named = await api.request('/auth/register', { method: 'POST', body: { username: 'Hunt_Player', password: 'a long snake passphrase' } });
+  assert.equal(named.status, 201);
   const cookie = named.headers.get('set-cookie').split(';')[0];
   const body = huntRun();
   const saved = await api.request('/scores', { method: 'POST', cookie, body });
@@ -74,7 +75,7 @@ test('named players can now save and rank an actual configured Hunt run, while g
   assert.equal(retry.status, 200);
   assert.equal(retry.body.data.duplicate, true);
   const board = await api.request('/leaderboard?mode=hunt');
-  assert.equal(board.body.data.items[0].username, 'Hunt Player');
+  assert.equal(board.body.data.items[0].username, 'Hunt_Player');
   assert.equal(board.body.data.items[0].score, 6750);
   await api.request('/auth/guest', { method: 'POST', cookie, body: {} });
   assert.equal((await api.request('/scores', { method: 'POST', cookie, body: huntRun() })).status, 401);
